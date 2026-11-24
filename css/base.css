@@ -1,0 +1,518 @@
+/* ==========================================================================
+   SafeCheck Academy — Дизайн-система (переработанный молодёжный стиль)
+   Выразительная типографика (Unbounded + Onest), живой атмосферный фон,
+   чистые поверхности, светлая тема по умолчанию и тёмная через data-theme="dark".
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* --- Цвета поверхностей и границ (светлая тема) --- */
+  --bg-page: #f4f7fe;
+  --bg-surface: #ffffff;
+  --bg-surface-glass: rgba(255, 255, 255, 0.86);
+  --bg-subtle: #edf1fa;
+  --bg-header: rgba(244, 247, 254, 0.84);
+  --border: #dfe5f2;
+  --border-strong: #c6d0e6;
+
+  /* --- Текст (контраст WCAG AA ≥ 4.5:1) --- */
+  --text-primary: #0f172a;
+  --text-secondary: #4e596e;
+  --text-on-accent: #ffffff;
+
+  /* --- Акцент и энергичные оттенки палитры --- */
+  --accent: #3b5bff;
+  --accent-hover: #2d4ae6;
+  --accent-active: #243dcc;
+  --accent-soft: #eaefff;
+  --accent-border: #c2ceff;
+
+  --violet: #6d28d9;
+  --violet-bg: #f3ecff;
+  --violet-border: #ddd0ff;
+
+  --sky: #0284c7;
+  --sky-bg: #e8f6ff;
+  --sky-border: #bae6fd;
+
+  /* --- Семантические цвета (всегда дополняются иконкой и текстом) --- */
+  --safe: #16a34a;
+  --safe-bg: #dcfce7;
+  --safe-border: #bbf7d0;
+  --safe-text: #166534;
+
+  --warn: #d97706;
+  --warn-bg: #fef3c7;
+  --warn-border: #fde68a;
+  --warn-text: #92400e;
+
+  --danger: #dc2626;
+  --danger-bg: #fee2e2;
+  --danger-border: #fecaca;
+  --danger-text: #991b1b;
+
+  /* --- Тени --- */
+  --shadow-card: 0 6px 28px rgba(15, 23, 42, 0.06);
+  --shadow-card-hover: 0 14px 38px rgba(15, 23, 42, 0.12);
+  --shadow-popover: 0 18px 44px rgba(15, 23, 42, 0.14);
+
+  /* --- Типографика --- */
+  --font-display: "Unbounded", "Onest", system-ui, -apple-system, sans-serif;
+  --font-sans: "Onest", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --text-h1: clamp(1.625rem, 1.2rem + 1.8vw, 2.5rem);
+  --text-h2: 1.375rem;
+  --text-h3: 1.125rem;
+  --text-body: clamp(1rem, 0.98rem + 0.15vw, 1.0625rem);
+  --text-caption: 0.875rem;
+
+  --leading-tight: 1.18;
+  --leading-snug: 1.28;
+  --leading-body: 1.56;
+  --measure: 68ch;
+
+  /* --- Отступы (ритм кратен 4px / 8px) --- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+
+  /* --- Радиусы --- */
+  --radius-sm: 10px;
+  --radius-btn: 14px;
+  --radius-card: 20px;
+  --radius-pill: 999px;
+
+  /* --- Размеры сетки и элементов --- */
+  --container-max: 1120px;
+  --header-height: 68px;
+  --btn-height: 48px;
+
+  /* --- Плавные переходы --- */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 160ms;
+  --duration-base: 260ms;
+
+  /* --- Слои (z-index) --- */
+  --z-header: 40;
+  --z-drawer: 50;
+  --z-overlay: 100;
+}
+
+/* ==========================================================================
+   Тёмная тема (html[data-theme="dark"]) — проверена на контраст WCAG AA
+   ========================================================================== */
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-page: #0a0e1a;
+  --bg-surface: #131929;
+  --bg-surface-glass: rgba(19, 25, 41, 0.86);
+  --bg-subtle: #1c2438;
+  --bg-header: rgba(10, 14, 26, 0.84);
+  --border: #263149;
+  --border-strong: #394868;
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #9aa7bd;
+  --text-on-accent: #ffffff;
+
+  --accent: #6e86ff;
+  --accent-hover: #8397ff;
+  --accent-active: #5771f5;
+  --accent-soft: rgba(110, 134, 255, 0.16);
+  --accent-border: rgba(110, 134, 255, 0.38);
+
+  --violet: #c4b5fd;
+  --violet-bg: rgba(139, 92, 246, 0.18);
+  --violet-border: rgba(167, 139, 250, 0.36);
+
+  --sky: #7dd3fc;
+  --sky-bg: rgba(14, 165, 233, 0.18);
+  --sky-border: rgba(56, 189, 248, 0.36);
+
+  --safe: #22c55e;
+  --safe-bg: rgba(22, 163, 74, 0.18);
+  --safe-border: rgba(34, 197, 94, 0.34);
+  --safe-text: #86efac;
+
+  --warn: #f59e0b;
+  --warn-bg: rgba(217, 119, 6, 0.2);
+  --warn-border: rgba(245, 158, 11, 0.36);
+  --warn-text: #fde68a;
+
+  --danger: #ef4444;
+  --danger-bg: rgba(220, 38, 38, 0.2);
+  --danger-border: rgba(239, 68, 68, 0.36);
+  --danger-text: #fca5a5;
+
+  --shadow-card: 0 8px 30px rgba(0, 0, 0, 0.36);
+  --shadow-card-hover: 0 16px 42px rgba(0, 0, 0, 0.5);
+  --shadow-popover: 0 18px 44px rgba(0, 0, 0, 0.56);
+}
+
+/* ==========================================================================
+   Сброс и базовые правила
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  font-size: 16px;
+  scroll-padding-top: calc(var(--header-height) + var(--space-6));
+  -webkit-text-size-adjust: 100%;
+  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-width: thin;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  caret-color: var(--accent);
+  -webkit-tap-highlight-color: rgba(59, 91, 255, 0.14);
+  overflow-x: clip;
+}
+
+::selection {
+  background-color: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--border-strong);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+/* ==========================================================================
+   Живой интерактивный фон (световые поля + сетка точек + луч за курсором)
+   ========================================================================== */
+
+.ambient-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  --mx: 50vw;
+  --my: 30vh;
+}
+
+body.is-sim-active .ambient-bg {
+  display: none;
+}
+
+.ambient-bg__grid {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(59, 91, 255, 0.14) 1.2px, transparent 1.2px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 35%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 35%, #000 35%, transparent 100%);
+}
+
+html[data-theme="dark"] .ambient-bg__grid {
+  background-image: radial-gradient(rgba(129, 152, 255, 0.18) 1.2px, transparent 1.2px);
+}
+
+.ambient-bg__orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(76px);
+  opacity: 0.42;
+  will-change: transform;
+}
+
+.ambient-bg__orb--one {
+  width: 520px;
+  height: 520px;
+  top: -160px;
+  left: -120px;
+  background: radial-gradient(circle, rgba(59, 91, 255, 0.34), rgba(56, 189, 248, 0.14) 60%, transparent 75%);
+  animation: ambient-drift-one 22s ease-in-out infinite alternate;
+}
+
+.ambient-bg__orb--two {
+  width: 480px;
+  height: 480px;
+  top: 8%;
+  right: -140px;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.28), rgba(59, 91, 255, 0.12) 60%, transparent 75%);
+  animation: ambient-drift-two 26s ease-in-out infinite alternate;
+}
+
+.ambient-bg__orb--three {
+  width: 460px;
+  height: 460px;
+  bottom: -180px;
+  left: 34%;
+  background: radial-gradient(circle, rgba(34, 197, 94, 0.22), rgba(56, 189, 248, 0.12) 60%, transparent 75%);
+  animation: ambient-drift-three 24s ease-in-out infinite alternate;
+}
+
+html[data-theme="dark"] .ambient-bg__orb {
+  opacity: 0.34;
+}
+
+.ambient-bg__spotlight {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(
+    360px circle at var(--mx) var(--my),
+    rgba(59, 91, 255, 0.11),
+    rgba(56, 189, 248, 0.05) 45%,
+    transparent 74%
+  );
+  transition: opacity 320ms var(--ease-out);
+}
+
+.ambient-bg.is-pointer-active .ambient-bg__spotlight {
+  opacity: 1;
+}
+
+html[data-theme="dark"] .ambient-bg__spotlight {
+  background: radial-gradient(
+    380px circle at var(--mx) var(--my),
+    rgba(110, 134, 255, 0.16),
+    rgba(56, 189, 248, 0.06) 45%,
+    transparent 74%
+  );
+}
+
+@keyframes ambient-drift-one {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(70px, 46px, 0) scale(1.08); }
+}
+
+@keyframes ambient-drift-two {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-64px, 56px, 0) scale(1.06); }
+}
+
+@keyframes ambient-drift-three {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(52px, -48px, 0) scale(1.08); }
+}
+
+/* ==========================================================================
+   Типографика
+   ========================================================================== */
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  color: var(--text-primary);
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+h1 {
+  font-family: var(--font-display);
+  font-size: var(--text-h1);
+  line-height: var(--leading-tight);
+  letter-spacing: -0.025em;
+}
+
+h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-h2);
+  line-height: var(--leading-snug);
+  letter-spacing: -0.02em;
+}
+
+h3 {
+  font-size: var(--text-h3);
+  line-height: var(--leading-snug);
+  letter-spacing: -0.01em;
+  font-weight: 600;
+}
+
+p {
+  margin: 0;
+  max-width: var(--measure);
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1.5px;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+.icon {
+  flex-shrink: 0;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.caption {
+  font-size: var(--text-caption);
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+/* ==========================================================================
+   Доступность: видимый фокус, ссылка пропуска навигации, скрытый текст
+   ========================================================================== */
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:focus {
+  scroll-margin-top: calc(var(--header-height) + var(--space-6));
+  scroll-margin-bottom: var(--space-8);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: fixed;
+  top: var(--space-3);
+  left: var(--space-3);
+  z-index: 200;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-btn);
+  background-color: #3b5bff;
+  color: var(--text-on-accent);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  box-shadow: var(--shadow-popover);
+  transform: translateY(-160%);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 3px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   Контейнер и раскладка страницы
+   ========================================================================== */
+
+.container {
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: var(--space-4);
+}
+
+.page-main {
+  position: relative;
+  z-index: 1;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 640px) {
+  .container {
+    padding-inline: var(--space-6);
+  }
+}
+
+@media (min-width: 1024px) {
+  .container {
+    padding-inline: var(--space-8);
+  }
+}
+
+/* ==========================================================================
+   Уважение настройки снижения движения (prefers-reduced-motion)
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .ambient-bg__orb {
+    animation: none !important;
+  }
+
+  .ambient-bg__spotlight {
+    display: none;
+  }
+}
