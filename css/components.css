@@ -1690,7 +1690,7 @@
 }
 
 /* ==========================================================================
-   Проигрыватель урока (#/lesson?id=1..8) — строго без прокрутки
+   Проигрыватель урока (#/lesson?id=1..6) — крупно, чисто и без прокрутки
    ========================================================================== */
 
 body.is-lesson-mode .site-footer {
@@ -1706,11 +1706,11 @@ body.is-lesson-mode .site-footer {
 
 .lesson-player__inner {
   height: 100%;
-  max-width: 820px;
+  max-width: 1120px;
   display: flex;
   flex-direction: column;
-  padding-block: var(--space-3) var(--space-4);
-  gap: var(--space-3);
+  padding-block: 10px 14px;
+  gap: 10px;
 }
 
 .lesson-topbar {
@@ -1726,10 +1726,10 @@ body.is-lesson-mode .site-footer {
   align-items: center;
   gap: 6px;
   min-height: 36px;
-  padding: 0 8px 0 2px;
+  padding: 0 10px 0 4px;
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
-  font-size: var(--text-caption);
+  font-size: 0.9rem;
   font-weight: 600;
   white-space: nowrap;
   transition: color var(--duration-fast) var(--ease-out);
@@ -1740,7 +1740,7 @@ body.is-lesson-mode .site-footer {
 }
 
 .lesson-topbar__title {
-  font-size: var(--text-caption);
+  font-size: 0.9rem;
   font-weight: 600;
   color: var(--text-secondary);
   overflow: hidden;
@@ -1749,15 +1749,15 @@ body.is-lesson-mode .site-footer {
 }
 
 .lesson-topbar__step {
-  font-size: var(--text-caption);
-  font-weight: 600;
+  font-size: 0.9rem;
+  font-weight: 700;
   color: var(--text-primary);
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .lesson-topbar__progress {
-  height: 4px;
+  height: 5px;
   flex-shrink: 0;
   border-radius: var(--radius-pill);
   background-color: var(--border);
@@ -1775,18 +1775,21 @@ body.is-lesson-mode .site-footer {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-block: 2px;
 }
 
 .lesson-screen {
   width: 100%;
-  max-height: 100%;
-  padding: var(--space-5);
+  margin-block: auto;
+  padding: 18px;
+  border-radius: 24px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  overflow: hidden;
+  gap: 14px;
   background-color: var(--bg-surface-glass);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -1809,194 +1812,532 @@ body.is-lesson-mode .site-footer {
 
 @media (min-width: 768px) {
   .lesson-player__inner {
-    padding-block: var(--space-3) var(--space-4);
-    gap: var(--space-3);
-    max-width: 900px;
+    padding-block: 12px 16px;
+    gap: 10px;
   }
 
   .lesson-screen {
-    padding: 20px 26px;
-    gap: 12px;
+    padding: 26px 34px;
+    gap: 16px;
   }
 }
 
 .lesson-screen__title {
   font-family: var(--font-display);
-  font-size: clamp(1.0625rem, 0.92rem + 0.72vw, 1.4375rem);
-  line-height: 1.24;
-  letter-spacing: -0.02em;
+  font-size: clamp(1.1875rem, 1rem + 0.85vw, 1.6875rem);
+  line-height: 1.22;
+  letter-spacing: -0.022em;
+}
+
+.lesson-screen__title--hero {
+  font-size: clamp(1.3125rem, 1.05rem + 1.05vw, 1.875rem);
+  line-height: 1.18;
 }
 
 .lesson-screen__text {
-  font-size: clamp(0.9rem, 0.87rem + 0.16vw, 0.9875rem);
-  line-height: 1.5;
+  font-size: clamp(0.9875rem, 0.94rem + 0.25vw, 1.125rem);
+  line-height: 1.54;
   color: var(--text-primary);
 }
 
-.lesson-snippet {
-  padding: 10px 12px;
-  border-radius: var(--radius-btn);
-  background-color: var(--bg-page);
-  border: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
+/* ==========================================================================
+   Экран "story" — крупная вводная с темой слева и наглядной схемой справа
+   ========================================================================== */
 
-.lesson-snippet__author {
-  font-size: 0.78125rem;
-  font-weight: 700;
-  color: var(--text-secondary);
-}
-
-.lesson-snippet__code {
-  font-family: var(--font-mono);
-  font-size: 0.84375rem;
-  line-height: 1.4;
-  color: var(--text-primary);
-  word-break: break-all;
-}
-
-.lesson-snippet__quote {
-  font-size: 0.875rem;
-  line-height: 1.42;
-  color: var(--text-primary);
-}
-
-.lesson-snippet__caption {
-  font-size: 0.78125rem;
-  line-height: 1.38;
-  color: var(--text-secondary);
-}
-
-.lesson-term__icon {
-  color: var(--accent);
-  flex-shrink: 0;
-}
-
-/* Иллюстрированный экран истории (2 колонки на десктопе, компактный баннер на телефоне) */
 .lesson-screen--story.has-visual {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 10px;
+  gap: 18px;
   align-items: center;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 820px) {
   .lesson-screen--story.has-visual {
-    grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.88fr);
-    gap: 22px;
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.06fr);
+    gap: 32px;
+    padding: 34px 40px;
   }
 }
 
 .lesson-story-copy {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  align-items: flex-start;
+  gap: 14px;
   min-width: 0;
 }
 
-.lesson-story-art {
-  position: relative;
-  border-radius: 16px;
-  border: 1px solid var(--border);
-  overflow: hidden;
-  background-color: var(--bg-subtle);
-  display: flex;
-  flex-direction: column;
-}
-
-.lesson-story-art__img {
-  width: 100%;
-  height: 112px;
-  object-fit: cover;
-}
-
-@media (max-width: 520px) {
-  .lesson-story-art__img {
-    height: 98px;
-  }
-}
-
-@media (min-width: 768px) {
-  .lesson-story-art__img {
-    height: 210px;
-  }
-}
-
-.lesson-story-art__tip {
-  width: 100%;
-  border: none;
-  border-top: 1px solid var(--border);
-  background-color: var(--bg-surface);
-  color: var(--text-secondary);
-  padding: 9px 12px;
+.lesson-story-badge {
   font-size: 0.8125rem;
-  font-weight: 600;
-  line-height: 1.38;
-  text-align: left;
+  padding: 5px 12px;
+}
+
+.lesson-story-rule {
+  width: 100%;
   display: flex;
   align-items: flex-start;
-  gap: 7px;
-  cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
-}
-
-.lesson-story-art__tip .icon {
-  color: var(--accent);
-  margin-top: 1px;
-}
-
-.lesson-story-art__tip:hover,
-.lesson-story-art__tip.is-highlighted {
-  background-color: var(--accent-soft);
-  color: var(--accent);
-}
-
-/* Интерактивный раскрывающийся термин */
-.lesson-term-btn {
-  width: 100%;
-  text-align: left;
-  padding: 10px 12px;
-  border-radius: var(--radius-btn);
-  background-color: var(--accent-soft);
+  gap: 11px;
+  padding: 13px 16px;
+  border-radius: 14px;
   border: 1px solid var(--accent-border);
+  border-left: 4px solid var(--accent);
+  background-color: var(--accent-soft);
+  color: var(--text-primary);
+  font-size: 0.96875rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.lesson-story-rule__icon {
+  color: var(--accent);
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+/* Наглядные схемы по теме урока (справа на экране "story") */
+.story-viz {
+  width: 100%;
+  padding: 20px 22px;
+  border-radius: 20px;
+  background-color: var(--bg-page);
+  border: 1.5px solid var(--border-strong);
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out);
+  gap: 14px;
 }
 
-.lesson-term-btn__head {
-  display: flex;
+.story-viz__label {
+  display: inline-flex;
   align-items: center;
   gap: 7px;
   font-size: 0.84375rem;
   font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.story-viz__label .icon {
   color: var(--accent);
 }
 
-.lesson-term-btn__chev {
-  margin-left: auto;
-  transition: transform var(--duration-fast) var(--ease-out);
-}
-
-.lesson-term-btn.is-open .lesson-term-btn__chev {
-  transform: rotate(180deg);
-}
-
-.lesson-term-btn__body {
+.story-viz__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border);
   font-size: 0.84375rem;
-  line-height: 1.42;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.story-viz__foot .icon {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+/* Схема 1: разбор URL */
+.story-viz__url {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--border-strong);
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.story-viz__seg {
+  padding: 3px 6px;
+  border-radius: 7px;
+}
+
+.story-viz__seg.is-bad {
+  background-color: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+.story-viz__seg.is-decoy {
+  background-color: var(--bg-subtle);
+  color: var(--text-secondary);
+}
+
+.story-viz__seg.is-bad-main {
+  background-color: var(--danger-bg);
+  color: var(--danger-text);
+  border: 1.5px solid var(--danger);
+}
+
+.story-viz__seg.is-muted {
+  color: var(--text-secondary);
+}
+
+.story-viz__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.story-viz__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+
+.story-viz__row--danger {
+  border-color: var(--danger-border);
+  background-color: var(--danger-bg);
+}
+
+.story-viz__row--warn {
+  border-color: var(--warn-border);
+  background-color: var(--warn-bg);
+}
+
+.story-viz__codepill {
+  padding: 3px 8px;
+  border-radius: 7px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.story-viz__row--danger .story-viz__codepill {
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+}
+
+.story-viz__row--warn .story-viz__codepill {
+  border-color: var(--warn-border);
+  color: var(--warn-text);
+}
+
+.story-viz__row-text {
+  font-weight: 600;
+  line-height: 1.35;
   color: var(--text-primary);
 }
 
-/* 3 цветные интерактивные карточки (экран "cards") */
-.lesson-cards-hint {
+/* Схема 2: .mp4 vs .apk */
+.story-viz__compare {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.story-viz__filecard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--border);
+}
+
+.story-viz__filecard--safe {
+  border-color: var(--safe-border);
+  background-color: var(--safe-bg);
+}
+
+.story-viz__filecard--danger {
+  border-color: var(--danger-border);
+  background-color: var(--danger-bg);
+}
+
+.story-viz__fileicon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background-color: var(--bg-surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.story-viz__filecard--safe .story-viz__fileicon {
+  color: var(--safe);
+}
+
+.story-viz__filecard--danger .story-viz__fileicon {
+  color: var(--danger);
+}
+
+.story-viz__fileinfo {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.story-viz__fileinfo strong {
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  color: var(--text-primary);
+}
+
+.story-viz__fileinfo span {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.story-viz__tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
   font-size: 0.78125rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.story-viz__tag--safe {
+  background-color: var(--bg-surface);
+  color: var(--safe-text);
+  border: 1px solid var(--safe-border);
+}
+
+.story-viz__tag--danger {
+  background-color: var(--bg-surface);
+  color: var(--danger-text);
+  border: 1px solid var(--danger-border);
+}
+
+/* Схема 3: мини-превью игровой ловушки */
+.story-viz__minisite {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid #334155;
+  background: linear-gradient(145deg, #0f172a 0%, #1e293b 100%);
+  color: #f8fafc;
+}
+
+.story-viz__minibar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  background-color: #161f33;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: #fca5a5;
+}
+
+.story-viz__minibody {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.story-viz__minititle {
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.story-viz__minipills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.story-viz__minipill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.story-viz__minipill.is-warn {
+  background-color: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+}
+
+.story-viz__minipill.is-danger {
+  background-color: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(239, 68, 68, 0.48);
+  color: #fecaca;
+}
+
+/* Схема 4: вход по QR-коду */
+.story-viz__qrbox {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 16px;
+  background-color: #131c2e;
+  border: 1px solid #2b3a55;
+  color: #f8fafc;
+}
+
+.story-viz__qrframe {
+  padding: 8px;
+  border-radius: 12px;
+  background-color: #ffffff;
+  flex-shrink: 0;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+}
+
+.lesson-qr-svg {
+  display: block;
+}
+
+.story-viz__qrcopy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+}
+
+.story-viz__qrdesc {
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: #e2e8f0;
+  max-width: none;
+}
+
+/* Схема 5: двойное расширение + 0/68 */
+.story-viz__extpair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.story-viz__extchip {
+  padding: 13px 14px;
+  border-radius: 14px;
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.story-viz__extchip.is-danger {
+  background-color: var(--danger-bg);
+  border-color: var(--danger);
+}
+
+.story-viz__extchip span {
+  font-size: 0.78125rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.story-viz__extchip strong {
+  font-family: var(--font-mono);
+  font-size: 0.96875rem;
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.story-viz__extchip em {
+  font-style: normal;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background-color: var(--danger);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.story-viz__extarrow {
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Схема 6: 3 шага спасения */
+.story-viz__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.story-viz__step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border);
+}
+
+.story-viz__stepnum {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-pill);
+  background-color: var(--accent);
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.story-viz__stepinfo {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.story-viz__stepinfo strong {
+  font-size: 0.9375rem;
+  color: var(--text-primary);
+}
+
+.story-viz__stepinfo span {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.story-viz__stepicon {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   3 крупные цветные интерактивные карточки (экран "cards")
+   ========================================================================== */
+
+.lesson-cards-hint {
+  font-size: 0.84375rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -2004,30 +2345,31 @@ body.is-lesson-mode .site-footer {
 .lesson-sign-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 10px;
+  gap: 12px;
 }
 
-@media (min-width: 720px) {
+@media (min-width: 760px) {
   .lesson-sign-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
+    gap: 16px;
   }
 }
 
 .lesson-sign-card {
   width: 100%;
   text-align: left;
-  padding: 12px 14px;
-  border-radius: 16px;
+  padding: 20px 22px;
+  border-radius: 18px;
   background-color: var(--bg-page);
   border: 1.5px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 12px;
   cursor: pointer;
   transition: border-color var(--duration-fast) var(--ease-out),
     background-color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out);
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
 
 .lesson-sign-card--cobalt {
@@ -2057,6 +2399,7 @@ body.is-lesson-mode .site-footer {
 
 .lesson-sign-card:hover {
   box-shadow: var(--shadow-card);
+  transform: translateY(-2px);
 }
 
 .lesson-sign-card.is-acknowledged {
@@ -2072,13 +2415,13 @@ body.is-lesson-mode .site-footer {
 .lesson-sign-card__head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .lesson-sign-card__icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
   background-color: var(--bg-surface);
   color: var(--accent);
   display: inline-flex;
@@ -2088,27 +2431,28 @@ body.is-lesson-mode .site-footer {
 }
 
 .lesson-sign-card__title {
-  font-size: 0.9375rem;
+  font-size: 1.0625rem;
   font-weight: 700;
+  line-height: 1.28;
   color: var(--text-primary);
 }
 
 .lesson-sign-card__text {
-  font-size: 0.84375rem;
-  line-height: 1.44;
+  font-size: 0.96875rem;
+  line-height: 1.5;
   color: var(--text-secondary);
 }
 
 .lesson-sign-card__ack {
   margin-top: auto;
-  padding-top: 2px;
+  padding-top: 6px;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 0.75rem;
+  gap: 6px;
+  font-size: 0.84375rem;
   font-weight: 700;
   color: var(--text-secondary);
-  opacity: 0.72;
+  opacity: 0.78;
   transition: color var(--duration-fast) var(--ease-out), opacity var(--duration-fast) var(--ease-out);
 }
 
@@ -2117,84 +2461,50 @@ body.is-lesson-mode .site-footer {
   opacity: 1;
 }
 
-/* Мини-задания (quiz-select, dialog, quiz-order) */
+/* ==========================================================================
+   Общие элементы мини-заданий (quiz-select, quiz-order, xray-url)
+   ========================================================================== */
+
 .lesson-quiz__prompt {
-  font-size: 0.9rem;
+  font-size: 1rem;
   color: var(--text-secondary);
-  line-height: 1.4;
-}
-
-.lesson-mockup {
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  overflow: hidden;
-  background-color: var(--bg-page);
-}
-
-.lesson-mockup__bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  background-color: var(--bg-subtle);
-  border-bottom: 1px solid var(--border);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  color: var(--danger-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lesson-mockup__body {
-  padding: 8px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.lesson-mockup__headline {
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.lesson-mockup__sub {
-  font-size: 0.8125rem;
-  color: var(--text-secondary);
+  line-height: 1.45;
+  max-width: none;
 }
 
 .lesson-options {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 @media (min-width: 720px) {
   .lesson-options--grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    gap: 12px;
   }
 }
 
 .lesson-option {
   width: 100%;
-  min-height: 42px;
-  padding: 8px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
+  min-height: 50px;
+  padding: 11px 16px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 14px;
   background-color: var(--bg-surface);
   color: var(--text-primary);
-  font-size: 0.875rem;
+  font-size: 0.96875rem;
+  font-weight: 500;
   line-height: 1.38;
   text-align: left;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   cursor: pointer;
   transition: border-color var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out);
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
 
 .lesson-option:hover:not(:disabled) {
@@ -2227,8 +2537,8 @@ body.is-lesson-mode .site-footer {
 
 .lesson-option__check,
 .lesson-option__radio {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border: 2px solid var(--border-strong);
   flex-shrink: 0;
   background-color: var(--bg-surface);
@@ -2237,7 +2547,7 @@ body.is-lesson-mode .site-footer {
 }
 
 .lesson-option__check {
-  border-radius: 5px;
+  border-radius: 6px;
 }
 
 .lesson-option__radio {
@@ -2257,12 +2567,12 @@ body.is-lesson-mode .site-footer {
 
 .lesson-feedback {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 9px 12px;
-  border-radius: var(--radius-btn);
-  font-size: 0.875rem;
-  font-weight: 500;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 15px;
+  border-radius: 13px;
+  font-size: 0.9375rem;
+  font-weight: 600;
   line-height: 1.4;
 }
 
@@ -2273,19 +2583,21 @@ body.is-lesson-mode .site-footer {
 .lesson-feedback--safe {
   background-color: var(--safe-bg);
   color: var(--safe-text);
+  border: 1px solid var(--safe-border);
 }
 
 .lesson-feedback--warn {
   background-color: var(--warn-bg);
   color: var(--warn-text);
+  border: 1px solid var(--warn-border);
 }
 
 .lesson-feedback--neutral {
   background-color: var(--bg-subtle);
   color: var(--text-secondary);
+  border: 1px solid var(--border);
 }
 
-/* Шапка интерактивных экранов (заголовок + счётчик найденных ловушек) */
 .lesson-interactive-head {
   display: flex;
   flex-wrap: wrap;
@@ -2294,28 +2606,31 @@ body.is-lesson-mode .site-footer {
   gap: var(--space-2);
 }
 
-/* Интерактив 1: «Рентген ссылки» (xray-url) */
+/* ==========================================================================
+   Интерактив 1: «Рентген ссылки» (xray-url)
+   ========================================================================== */
+
 .lesson-xray-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 14px 16px;
-  border-radius: var(--radius-btn);
+  gap: 8px;
+  padding: 20px 22px;
+  border-radius: 16px;
   background-color: var(--bg-page);
   border: 1.5px solid var(--border-strong);
 }
 
 .lesson-xray-seg {
-  min-height: 40px;
-  padding: 6px 10px;
-  border-radius: 9px;
+  min-height: 48px;
+  padding: 8px 14px;
+  border-radius: 11px;
   border: 1.5px dashed var(--border-strong);
   background-color: var(--bg-surface);
   color: var(--text-primary);
   font-family: var(--font-mono);
-  font-size: clamp(0.84375rem, 0.8rem + 0.35vw, 1rem);
-  font-weight: 600;
+  font-size: clamp(0.95rem, 0.88rem + 0.45vw, 1.1875rem);
+  font-weight: 700;
   cursor: pointer;
   transition: border-color var(--duration-fast) var(--ease-out),
     background-color var(--duration-fast) var(--ease-out),
@@ -2342,33 +2657,783 @@ body.is-lesson-mode .site-footer {
   color: var(--text-secondary);
 }
 
-/* Интерактив 2: «Тренажёр VirusTotal» (vt-sim) */
-.lesson-vt-box {
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background-color: var(--bg-page);
-  overflow: hidden;
+/* ==========================================================================
+   Интерактив 2: Минималистичный VirusTotal (vt-sim — Уроки 2 и 5)
+   ========================================================================== */
+
+.lesson-screen--vt {
+  gap: 14px;
 }
 
-.lesson-vt-header {
+.vt-min {
+  border: 1.5px solid var(--border-strong);
+  border-radius: 18px;
+  background-color: var(--bg-surface);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.vt-min__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+  background-color: #161c2d;
+  color: #f1f5f9;
+}
+
+.vt-min__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vt-min__logo-svg {
+  color: #5b77ff;
+  flex-shrink: 0;
+}
+
+.vt-min__wordmark {
+  font-family: var(--font-display);
+  font-size: 0.84375rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+}
+
+.vt-min__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78125rem;
+  font-weight: 700;
+}
+
+.vt-min__status--idle {
+  background-color: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+}
+
+.vt-min__status--scanning {
+  background-color: rgba(91, 119, 255, 0.25);
+  color: #c7d2fe;
+}
+
+.vt-min__status--done {
+  background-color: rgba(34, 197, 94, 0.22);
+  color: #86efac;
+}
+
+/* До сканирования: крупный файл и одна кнопка */
+.vt-min__idle {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  background-color: var(--bg-surface);
-  border-bottom: 1px solid var(--border);
+  justify-content: space-between;
+  gap: 16px;
+  padding: 26px 24px;
 }
 
-.lesson-vt-score {
-  min-width: 60px;
-  height: 40px;
-  padding: 0 10px;
-  border-radius: 10px;
-  background-color: var(--bg-subtle);
-  border: 1px solid var(--border);
+.vt-min__fileblock {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.vt-min__fileicon {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background-color: var(--accent-soft);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vt-min__filecopy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.vt-min__filename {
+  font-family: var(--font-mono);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.vt-min__filesub {
+  font-size: 0.9rem;
   color: var(--text-secondary);
+}
+
+.vt-min__scanbtn {
+  min-height: 48px;
+  padding-inline: 22px;
+}
+
+/* После сканирования: круглый индикатор + краткий итог + 3 коротких факта */
+.vt-min__result {
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.vt-min__result-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.vt-donut {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+}
+
+.vt-donut svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.vt-donut__track {
+  stroke: var(--border);
+}
+
+.vt-donut__arc {
+  stroke: #394eff;
+  transition: stroke-dashoffset 450ms var(--ease-out);
+}
+
+.vt-donut--danger .vt-donut__arc {
+  stroke: #dc2626;
+}
+
+.vt-donut--warn .vt-donut__arc {
+  stroke: #d97706;
+}
+
+.vt-donut--clean .vt-donut__arc {
+  stroke: #16a34a;
+}
+
+.vt-donut__text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+}
+
+.vt-donut__text strong {
+  font-family: var(--font-display);
+  font-size: 1.1875rem;
+  color: var(--text-primary);
+}
+
+.vt-donut--danger .vt-donut__text strong {
+  color: var(--danger-text);
+}
+
+.vt-donut--warn .vt-donut__text strong {
+  color: var(--warn-text);
+}
+
+.vt-donut--clean .vt-donut__text strong {
+  color: var(--safe-text);
+}
+
+.vt-donut__text span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.vt-min__result-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.vt-min__verdict {
+  font-family: var(--font-display);
+  font-size: clamp(0.95rem, 0.88rem + 0.35vw, 1.15rem);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.vt-min__verdict--danger {
+  color: var(--danger-text);
+}
+
+.vt-min__verdict--warn {
+  color: var(--warn-text);
+}
+
+.vt-min__verdict--clean {
+  color: var(--safe-text);
+}
+
+.vt-min__resmeta {
+  font-family: var(--font-mono);
+  font-size: 0.84375rem;
+  color: var(--text-secondary);
+}
+
+.vt-min__facts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+@media (min-width: 820px) {
+  .vt-min__facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+.vt-min__fact {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background-color: var(--bg-page);
+  border: 1px solid var(--border);
+  border-left: 3.5px solid var(--border-strong);
+}
+
+.vt-min__fact--danger {
+  background-color: var(--danger-bg);
+  border-color: var(--danger-border);
+  border-left-color: var(--danger);
+}
+
+.vt-min__fact--warn {
+  background-color: var(--warn-bg);
+  border-color: var(--warn-border);
+  border-left-color: var(--warn);
+}
+
+.vt-min__fact--safe {
+  background-color: var(--safe-bg);
+  border-color: var(--safe-border);
+  border-left-color: var(--safe);
+}
+
+.vt-min__fact-key {
+  font-size: 0.78125rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.vt-min__fact-val {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 7px;
   font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+
+.vt-min__fact--danger .vt-min__fact-val {
+  color: var(--danger-text);
+}
+
+.vt-min__fact--warn .vt-min__fact-val {
+  color: var(--warn-text);
+}
+
+.vt-min__fact--safe .vt-min__fact-val {
+  color: var(--safe-text);
+}
+
+.vt-min__fact-val .icon {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.lesson-vt-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.lesson-vt-choices {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .lesson-vt-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.lesson-vt-choice {
+  justify-content: center;
+  text-align: center;
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   Интерактив 3: Реалистичный фейковый сайт-ловушка (hotspot-inspect — Урок 3)
+   ========================================================================== */
+
+.lesson-screen--hotspot {
+  gap: 10px;
+}
+
+@media (min-width: 768px) {
+  .lesson-screen--hotspot {
+    padding: 18px 28px;
+    gap: 10px;
+  }
+}
+
+.lesson-screen--hotspot .lesson-feedback {
+  padding: 9px 14px;
+}
+
+.site-sim {
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1.5px solid #2b3954;
+  background-color: #0d1424;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+  color: #f8fafc;
+}
+
+.site-sim__chrome {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  background-color: #182135;
+  border-bottom: 1px solid #2a3854;
+}
+
+.site-sim__dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.site-sim__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.site-sim__dot--red { background-color: #ef4444; }
+.site-sim__dot--amber { background-color: #f59e0b; }
+.site-sim__dot--green { background-color: #22c55e; }
+
+.site-sim__urlbar {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 12px;
+  border-radius: 9px;
+  border: 1.5px solid #334569;
+  background-color: #0e1628;
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.site-sim__urlbar:hover {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.25);
+}
+
+.site-sim__notsecure {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background-color: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.site-sim__urltext {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.site-sim__page {
+  background: radial-gradient(circle at 80% 25%, rgba(99, 102, 241, 0.22), transparent 55%),
+    linear-gradient(150deg, #0d1424 0%, #151e34 55%, #191a32 100%);
+  padding: 10px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.site-sim__sitenav {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background-color: rgba(15, 23, 42, 0.62);
+  color: #e2e8f0;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.site-sim__sitenav:hover {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.22);
+}
+
+.site-sim__logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #f8fafc;
+}
+
+.site-sim__logo-mark {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #f59e0b 0%, #ec4899 100%);
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.site-sim__online {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78125rem;
+  font-weight: 600;
+  color: #86efac;
+}
+
+.site-sim__livedot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #22c55e;
+  box-shadow: 0 0 8px #22c55e;
+}
+
+.site-sim__hero {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  align-items: stretch;
+}
+
+@media (min-width: 760px) {
+  .site-sim__hero {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+    gap: 14px;
+  }
+}
+
+.site-sim__left {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.site-sim__headline {
+  position: relative;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(148, 163, 184, 0.22);
+  background-color: rgba(30, 41, 59, 0.56);
+  color: #ffffff;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.site-sim__headline:hover {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.24);
+}
+
+.site-sim__eyebrow {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fbbf24;
+}
+
+.site-sim__h2 {
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 0.92rem + 0.45vw, 1.24rem);
+  font-weight: 700;
+  line-height: 1.2;
+  color: #ffffff;
+}
+
+.site-sim__sub {
+  font-size: 0.84375rem;
+  color: #cbd5e1;
+}
+
+.site-sim__timer {
+  width: 100%;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(245, 158, 11, 0.55);
+  background-color: rgba(245, 158, 11, 0.14);
+  color: #fde68a;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.site-sim__timer:hover {
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.3);
+}
+
+.site-sim__timer-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.site-sim__timer-val {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background-color: rgba(220, 38, 38, 0.85);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+}
+
+.site-sim__cta {
+  width: 100%;
+  padding: 11px 15px;
+  border-radius: 12px;
+  border: 1.5px solid #38bdf8;
+  background: linear-gradient(135deg, #1b5e96 0%, #2563eb 100%);
+  color: #ffffff;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.32);
+  transition: filter var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.site-sim__cta:hover {
+  filter: brightness(1.08);
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.45);
+}
+
+.site-sim__cta-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Правая витрина ножа CS2 */
+.site-sim__skin {
+  position: relative;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(236, 72, 153, 0.35);
+  border-bottom: 4px solid #f59e0b;
+  background: radial-gradient(circle at 50% 42%, rgba(236, 72, 153, 0.18), rgba(15, 23, 42, 0.84) 72%);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.site-sim__skin:hover {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.28);
+}
+
+.site-sim__skin-tag {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fbbf24;
+}
+
+.site-sim__knife-svg {
+  width: 150px;
+  height: 76px;
+}
+
+.site-sim__skin-name {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.site-sim__skin-price {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #86efac;
+}
+
+/* Штампы после клика по элементу сайта */
+.site-sim__stamp {
+  margin-left: auto;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.site-sim__headline .site-sim__stamp,
+.site-sim__skin .site-sim__stamp {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  margin-left: 0;
+}
+
+.site-sim__stamp--trap {
+  background-color: #ef4444;
+  color: #ffffff;
+}
+
+.site-sim__stamp--safe {
+  background-color: #334155;
+  color: #e2e8f0;
+}
+
+.site-sim .is-trap-found {
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.48) !important;
+}
+
+.site-sim .is-checked-safe {
+  border-color: #64748b !important;
+}
+
+/* ==========================================================================
+   Интерактив 4: Реалистичный чат Telegram (dialog — Урок 4, префикс ltg-*)
+   ========================================================================== */
+
+.lesson-screen--dialog {
+  gap: 10px;
+}
+
+@media (min-width: 768px) {
+  .lesson-screen--dialog {
+    padding: 18px 28px;
+    gap: 10px;
+  }
+}
+
+.ltg-app {
+  width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1.5px solid #243344;
+  background-color: #0e1621;
+  color: #f5f5f5;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.2);
+  display: flex;
+  flex-direction: column;
+}
+
+.ltg-app__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 16px;
+  background-color: #17212b;
+  border-bottom: 1px solid #0e1621;
+}
+
+.ltg-app__peer {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.ltg-app__avatar {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #37aee2 0%, #1e96c8 100%);
+  color: #ffffff;
+  font-size: 0.96875rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -2376,299 +3441,307 @@ body.is-lesson-mode .site-footer {
   flex-shrink: 0;
 }
 
-.lesson-vt-score--danger {
-  background-color: var(--danger-bg);
-  border-color: var(--danger-border);
-  color: var(--danger-text);
+.ltg-app__online-dot {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: #4dcd5e;
+  border: 2px solid #17212b;
 }
 
-.lesson-vt-score--warn {
-  background-color: var(--warn-bg);
-  border-color: var(--warn-border);
-  color: var(--warn-text);
+.ltg-app__peer-info {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
 }
 
-.lesson-vt-score--safe {
-  background-color: var(--safe-bg);
-  border-color: var(--safe-border);
-  color: var(--safe-text);
-}
-
-.lesson-vt-fileinfo {
-  flex: 1 1 160px;
-  min-width: 0;
-}
-
-.lesson-vt-filename {
-  font-family: var(--font-mono);
-  font-size: 0.9rem;
+.ltg-app__peer-name {
+  font-size: 0.96875rem;
   font-weight: 700;
-  color: var(--text-primary);
+  color: #ffffff;
+}
+
+.ltg-app__peer-status {
+  font-size: 0.78125rem;
+  font-weight: 500;
+  color: #6ab2f2;
+}
+
+.ltg-app__tools {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ltg-app__tool-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #6c7883;
+}
+
+.ltg-app__step {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background-color: #243447;
+  color: #b7c8d9;
+  font-size: 0.78125rem;
+  font-weight: 700;
+}
+
+/* Поле сообщений Telegram с тонким узором */
+.ltg-app__messages {
+  height: 190px;
+  overflow-y: auto;
+  padding: 12px 18px 14px;
+  background-color: #0e1621;
+  background-image: radial-gradient(rgba(106, 178, 242, 0.08) 1px, transparent 1px);
+  background-size: 22px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ltg-app__day {
+  align-self: center;
+  padding: 3px 12px;
+  border-radius: var(--radius-pill);
+  background-color: rgba(24, 37, 51, 0.88);
+  color: #a4b5c6;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.ltg-msg {
+  display: flex;
+  width: 100%;
+  animation: ltg-msg-pop 200ms var(--ease-out);
+}
+
+@keyframes ltg-msg-pop {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.ltg-msg--in {
+  justify-content: flex-start;
+}
+
+.ltg-msg--out {
+  justify-content: flex-end;
+}
+
+.ltg-msg__bubble {
+  max-width: min(580px, 86%);
+  padding: 9px 13px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.ltg-msg--in .ltg-msg__bubble {
+  background-color: #182533;
+  border-radius: 15px 15px 15px 4px;
+  color: #f5f5f5;
+}
+
+.ltg-msg--out .ltg-msg__bubble {
+  background-color: #2b5278;
+  border-radius: 15px 15px 4px 15px;
+  color: #ffffff;
+}
+
+.ltg-msg__text {
+  font-size: 0.9375rem;
+  line-height: 1.42;
+  max-width: none;
+  color: inherit;
+}
+
+.ltg-msg__link {
+  font-family: var(--font-mono);
+  font-size: 0.84375rem;
+  color: #6ab2f2;
+  text-decoration: underline;
   overflow-wrap: anywhere;
 }
 
-.lesson-vt-filemeta {
+.ltg-msg__qr {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background-color: rgba(14, 22, 33, 0.65);
+  border: 1px solid rgba(106, 178, 242, 0.24);
+}
+
+.ltg-msg__qr-img {
+  padding: 4px;
+  border-radius: 7px;
+  background-color: #ffffff;
+  flex-shrink: 0;
+}
+
+.ltg-msg__qr-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ltg-msg__qr-meta strong {
+  font-size: 0.84375rem;
+  color: #ffffff;
+}
+
+.ltg-msg__qr-meta span {
   font-size: 0.78125rem;
-  color: var(--text-secondary);
+  color: #9bb2c9;
 }
 
-.lesson-vt-body {
-  padding: 10px 14px 12px;
+.ltg-msg__meta {
+  align-self: flex-end;
+  font-size: 0.72rem;
+  color: #7c93aa;
+}
+
+.ltg-msg--out .ltg-msg__meta {
+  color: #8cc5f8;
+}
+
+/* Нижняя панель ответов Telegram */
+.ltg-app__composer {
+  padding: 10px 16px 12px;
+  background-color: #17212b;
+  border-top: 1px solid #0e1621;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
-.lesson-vt-tabs {
+.ltg-app__feedback {
   display: flex;
-  gap: 4px;
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 6px;
-}
-
-.lesson-vt-tab {
-  min-height: 32px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.8125rem;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-size: 0.84375rem;
   font-weight: 600;
-  cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
+  line-height: 1.35;
 }
 
-.lesson-vt-tab:hover {
-  background-color: var(--bg-subtle);
-  color: var(--text-primary);
+.ltg-app__feedback--safe {
+  background-color: rgba(22, 163, 74, 0.22);
+  border: 1px solid rgba(74, 222, 128, 0.42);
+  color: #bbf7d0;
 }
 
-.lesson-vt-tab.is-active {
-  background-color: var(--accent-soft);
-  color: var(--accent);
+.ltg-app__feedback--warn {
+  background-color: rgba(239, 68, 68, 0.22);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fecaca;
 }
 
-.lesson-vt-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.ltg-app__composer-hint {
+  font-size: 0.78125rem;
+  font-weight: 600;
+  color: #8fa7bd;
 }
 
-.lesson-vt-row {
-  display: flex;
-  align-items: flex-start;
+.ltg-app__choices {
+  display: grid;
+  grid-template-columns: 1fr;
   gap: 8px;
-  padding: 7px 10px;
-  border-radius: 8px;
-  font-size: 0.8125rem;
-  line-height: 1.4;
-}
-
-.lesson-vt-row--info {
-  background-color: var(--bg-surface);
-  color: var(--text-primary);
-}
-
-.lesson-vt-row--warn {
-  background-color: var(--warn-bg);
-  color: var(--warn-text);
-}
-
-.lesson-vt-row--danger {
-  background-color: var(--danger-bg);
-  color: var(--danger-text);
-}
-
-.lesson-vt-verdict {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.lesson-vt-choices {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 
 @media (min-width: 720px) {
-  .lesson-vt-choices {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    gap: 8px;
+  .ltg-app__choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
 }
 
-.lesson-vt-choice {
-  justify-content: center;
-  text-align: center;
-  font-weight: 600;
-}
-
-/* Интерактив 3: «Охота за фейками на макете» (hotspot-inspect) */
-.lesson-hotspot-frame {
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background-color: var(--bg-page);
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.lesson-hotspot {
+.ltg-reply-btn {
   width: 100%;
-  padding: 8px 12px;
-  border-radius: 9px;
-  border: 1.5px dashed var(--border-strong);
-  background-color: var(--bg-surface);
-  color: var(--text-primary);
-  font-size: 0.875rem;
+  min-height: 44px;
+  padding: 8px 13px;
+  border-radius: 12px;
+  border: 1.5px solid #2b3c4e;
+  background-color: #202e3d;
+  color: #f1f5f9;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.35;
   text-align: left;
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 10px;
   cursor: pointer;
-  transition: border-color var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
+  transition: background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
 }
 
-.lesson-hotspot:hover {
-  border-style: solid;
-  border-color: var(--accent);
-  background-color: var(--accent-soft);
+.ltg-reply-btn:hover:not(:disabled) {
+  background-color: #293c50;
+  border-color: #5eb5f7;
 }
 
-.lesson-hotspot--urlbar {
-  font-family: var(--font-mono);
-  font-size: 0.8125rem;
-  background-color: var(--bg-subtle);
-  overflow-wrap: anywhere;
+.ltg-reply-btn:disabled {
+  opacity: 0.65;
+  cursor: default;
 }
 
-.lesson-hotspot--headline {
-  font-weight: 700;
-  font-size: 0.96875rem;
+.ltg-reply-btn__icon {
+  color: #6ab2f2;
+  flex-shrink: 0;
 }
 
-.lesson-hotspot--pill {
-  align-self: flex-start;
-  width: auto;
-  font-size: 0.84375rem;
-  font-weight: 600;
-  color: var(--warn-text);
-  background-color: var(--warn-bg);
+.ltg-reply-btn.is-correct {
+  opacity: 1;
+  background-color: rgba(22, 163, 74, 0.24);
+  border-color: #4ade80;
+  color: #dcfce7;
 }
 
-.lesson-hotspot--cta {
-  justify-content: center;
-  font-weight: 600;
-  background-color: var(--accent-soft);
-  color: var(--accent);
+.ltg-reply-btn.is-correct .ltg-reply-btn__icon {
+  color: #4ade80;
 }
 
-.lesson-hotspot.is-trap-found {
-  border-style: solid;
-  border-color: var(--danger);
-  background-color: var(--danger-bg);
-  color: var(--danger-text);
+.ltg-reply-btn.is-wrong {
+  background-color: rgba(239, 68, 68, 0.22);
+  border-color: #f87171;
+  color: #fecaca;
 }
 
-.lesson-hotspot.is-checked-safe {
-  border-style: solid;
-  border-color: var(--border);
-  opacity: 0.78;
+.ltg-reply-btn.is-wrong .ltg-reply-btn__icon {
+  color: #f87171;
 }
 
-/* Живой чат (обновлённый dialog) */
-.lesson-dialog__chatcard {
-  padding: 12px 14px;
-  border-radius: var(--radius-btn);
-  background-color: var(--bg-page);
-  border: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
+/* ==========================================================================
+   Расстановка шагов по порядку (quiz-order — Урок 6)
+   ========================================================================== */
 
-.lesson-dialog__speaker {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.lesson-dialog__avatar {
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius-pill);
-  background-color: #3b5bff;
-  color: #ffffff;
-  font-size: 0.75rem;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.lesson-dialog__bubble-text {
-  font-size: 0.9375rem;
-  line-height: 1.5;
-  color: var(--text-primary);
-}
-
-/* Диалог (Урок 6) */
-.lesson-dialog__meta {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.lesson-dialog__bubble {
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-btn);
-  background-color: var(--bg-page);
-  border: 1px solid var(--border);
-  font-size: 0.96875rem;
-  line-height: 1.5;
-  color: var(--text-primary);
-}
-
-.lesson-dialog__choices {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.lesson-dialog__choice {
-  font-weight: 500;
-}
-
-/* Расстановка шагов по порядку (Урок 7) */
 .lesson-order-list {
   margin: 0;
   padding: 0;
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 9px;
 }
 
 .lesson-order-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 7px 10px;
-  border-radius: var(--radius-btn);
-  border: 1px solid var(--border);
+  gap: 12px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
   background-color: var(--bg-page);
 }
 
@@ -2685,12 +3758,12 @@ body.is-lesson-mode .site-footer {
 }
 
 .lesson-order-item__num {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   border-radius: var(--radius-pill);
   background-color: var(--bg-surface);
   border: 1px solid var(--border-strong);
-  font-size: 0.78125rem;
+  font-size: 0.875rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -2700,21 +3773,21 @@ body.is-lesson-mode .site-footer {
 
 .lesson-order-item__text {
   flex: 1 1 auto;
-  font-size: 0.84375rem;
-  line-height: 1.35;
+  font-size: 0.9375rem;
+  line-height: 1.38;
 }
 
 .lesson-order-item__controls {
   display: inline-flex;
-  gap: 4px;
+  gap: 5px;
   flex-shrink: 0;
 }
 
 .lesson-order-btn {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 9px;
   background-color: var(--bg-surface);
   color: var(--text-primary);
   display: inline-flex;
@@ -2736,7 +3809,10 @@ body.is-lesson-mode .site-footer {
   cursor: not-allowed;
 }
 
-/* Экран итога урока ("summary") */
+/* ==========================================================================
+   Экран итога урока ("summary")
+   ========================================================================== */
+
 .lesson-summary__head {
   display: flex;
   align-items: center;
@@ -2745,9 +3821,9 @@ body.is-lesson-mode .site-footer {
 
 .lesson-summary__icon {
   position: relative;
-  width: 52px;
-  height: 52px;
-  border-radius: 16px;
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
   background-color: var(--safe-bg);
   color: var(--safe);
   display: inline-flex;
@@ -2803,19 +3879,19 @@ body.is-lesson-mode .site-footer {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
 }
 
 .lesson-summary__item {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: var(--radius-btn);
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
   background-color: var(--bg-page);
   border: 1px solid var(--border);
-  font-size: 0.9375rem;
-  line-height: 1.45;
+  font-size: 1rem;
+  line-height: 1.46;
   color: var(--text-primary);
 }
 
@@ -2839,32 +3915,231 @@ body.is-lesson-mode .site-footer {
   gap: var(--space-2);
 }
 
-@media (max-width: 520px) {
+/* ==========================================================================
+   Адаптация проигрывателя урока на мобильных экранах (390x844 и ниже)
+   ========================================================================== */
+
+@media (max-width: 600px) {
   .lesson-topbar__title {
     display: none;
   }
 
   .lesson-screen {
-    padding: 14px;
-    gap: 10px;
+    padding: 13px;
+    gap: 9px;
+    border-radius: 18px;
+  }
+
+  .lesson-screen__title {
+    font-size: 1.0625rem;
+  }
+
+  .lesson-screen__title--hero {
+    font-size: 1.125rem;
+  }
+
+  .lesson-story-copy {
+    gap: 8px;
+  }
+
+  .lesson-screen__text {
+    font-size: 0.875rem;
+    line-height: 1.42;
+  }
+
+  .lesson-story-rule {
+    padding: 9px 11px;
+    font-size: 0.8125rem;
+    line-height: 1.38;
+  }
+
+  .story-viz {
+    padding: 10px 12px;
+    gap: 7px;
+  }
+
+  .story-viz__qrbox {
+    gap: 9px;
+    padding: 9px 10px;
+  }
+
+  .story-viz__qrframe {
+    padding: 5px;
+  }
+
+  .story-viz__qrframe .lesson-qr-svg {
+    width: 68px;
+    height: 68px;
+  }
+
+  .story-viz__qrdesc {
+    font-size: 0.78125rem;
+    line-height: 1.34;
+  }
+
+  .story-viz__foot {
+    padding: 7px 10px;
+    font-size: 0.78125rem;
+  }
+
+  .story-viz__extpair {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .story-viz__extarrow {
+    transform: rotate(90deg);
+  }
+
+  .lesson-sign-card {
+    padding: 13px 15px;
+    gap: 7px;
   }
 
   .lesson-option {
-    min-height: 38px;
+    min-height: 40px;
+    padding: 8px 11px;
+    font-size: 0.84375rem;
+  }
+
+  .vt-min__bar {
+    padding: 8px 13px;
+  }
+
+  .vt-min__idle {
+    padding: 16px 14px;
+  }
+
+  .vt-min__scanbtn {
+    width: 100%;
+  }
+
+  .vt-min__result {
+    padding: 11px 12px;
+    gap: 8px;
+  }
+
+  .vt-donut {
+    width: 56px;
+    height: 56px;
+  }
+
+  .vt-donut__text strong {
+    font-size: 0.96875rem;
+  }
+
+  .vt-min__verdict {
+    font-size: 0.875rem;
+  }
+
+  .vt-min__resmeta {
+    font-size: 0.75rem;
+  }
+
+  .vt-min__facts {
+    gap: 6px;
+  }
+
+  .vt-min__fact {
     padding: 7px 10px;
+    gap: 2px;
+  }
+
+  .vt-min__fact-key {
+    font-size: 0.72rem;
+  }
+
+  .vt-min__fact-val {
+    font-size: 0.8125rem;
+  }
+
+  .lesson-vt-verdict {
+    gap: 6px;
+  }
+
+  .lesson-vt-choices {
+    gap: 7px;
+  }
+
+  .site-sim__chrome {
+    padding: 7px 10px;
+  }
+
+  .site-sim__notsecure {
+    display: none;
+  }
+
+  .site-sim__page {
+    padding: 8px 10px 10px;
+    gap: 7px;
+  }
+
+  .site-sim__sitenav {
+    padding: 5px 9px;
+  }
+
+  .site-sim__headline {
+    padding: 9px 11px;
+  }
+
+  .site-sim__sub {
+    font-size: 0.78125rem;
+  }
+
+  .site-sim__timer {
+    padding: 8px 11px;
+    font-size: 0.84375rem;
+  }
+
+  .site-sim__cta {
+    padding: 9px 12px;
+    font-size: 0.84375rem;
+  }
+
+  .site-sim__skin {
+    display: none;
+  }
+
+  .lesson-feedback {
+    padding: 8px 11px;
+    font-size: 0.8125rem;
+  }
+
+  .ltg-app__messages {
+    height: 184px;
+    padding: 10px 12px;
+  }
+
+  .ltg-app__tool-icons {
+    display: none;
+  }
+
+  .ltg-reply-btn {
+    min-height: 40px;
+    padding: 7px 11px;
     font-size: 0.8125rem;
   }
 
   .lesson-order-item {
-    padding: 6px 8px;
+    padding: 7px 10px;
   }
 
   .lesson-order-item__text {
-    font-size: 0.8125rem;
+    font-size: 0.84375rem;
   }
 
   .lesson-navbar .btn {
-    padding-inline: 14px;
-    font-size: 0.9rem;
+    padding-inline: 16px;
+    font-size: 0.9375rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vt-donut__arc {
+    transition: none;
+  }
+
+  .ltg-msg {
+    animation: none;
   }
 }

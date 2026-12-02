@@ -369,6 +369,65 @@ export const SIM_FILES = {
       ],
     },
   },
+
+  "story-file-sirius-pdf": {
+    id: "story-file-sirius-pdf",
+    name: "grafik_olimpiad_2026.pdf",
+    realType: "Документ PDF (.pdf)",
+    sizeKb: 240,
+    source: "telegram",
+    location: "Загрузки",
+    fromInternet: true,
+    signer: "Образовательный центр «Сириус»",
+    sender: { name: "Елена Викторовна (Классный рук.)", trusted: true, compromised: false },
+    malicious: false,
+    verdictHint: "safe",
+    checks: {
+      quick: [
+        { id: "sf-q1", text: "Стандартный PDF-документ, двойных расширений нет.", severity: "info" },
+      ],
+      reputation: [
+        { id: "sf-r1", text: "Обнаружений нет (0 / 64).", severity: "info" },
+      ],
+      sandbox: [
+        { id: "sf-s1", text: "Обычный документ расписания олимпиады.", severity: "info" },
+      ],
+    },
+  },
+
+  "story-file-blank-exe": {
+    id: "story-file-blank-exe",
+    name: "blank_otkaza.pdf.exe",
+    realType: "Исполняемое приложение Windows (.exe)",
+    sizeKb: 1433,
+    source: "email",
+    location: "Загрузки",
+    fromInternet: true,
+    signer: "",
+    sender: { name: "Служба доставки", trusted: false, compromised: false },
+    malicious: true,
+    family: "RAT",
+    verdictHint: "danger",
+    malwareProcess: {
+      name: "blank_otkaza.pdf.exe",
+      cpu: 36,
+      memMb: 178,
+      netMbps: 14.2,
+      remoteIp: "91.215.104.33:8443",
+      desc: "Скрытый троян удалённого доступа (RAT)",
+    },
+    checks: {
+      quick: [
+        { id: "sb-q1", text: "Двойное расширение .pdf.exe — исполняемая программа.", severity: "danger" },
+      ],
+      reputation: [
+        { id: "sb-r1", text: "Высокий риск: обнаружен троян удалённого доступа.", severity: "danger" },
+      ],
+      sandbox: [
+        { id: "sb-s1", text: "Добавляется в автозагрузку и открывает удалённый доступ.", severity: "danger" },
+      ],
+    },
+  },
 };
 
 /** @type {Record<string, SimLink>} */

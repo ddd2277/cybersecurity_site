@@ -75,11 +75,52 @@ export function createBrowserApp({ os, events }) {
     }
   }
 
+  /** @type {Set<number>} */
+  const activeTimers = new Set();
+
+  function clearBrowserTimers() {
+    for (const id of activeTimers) {
+      clearInterval(id);
+    }
+    activeTimers.clear();
+  }
+
+  function openStoryPage(spec) {
+    // Если такая вкладка уже открыта — просто фокусируем её
+    const existingTab = tabs.find((t) => t.storyId === spec.storyId && !t.resolved);
+    if (existingTab) {
+      activeTabId = existingTab.id;
+      open();
+      return existingTab;
+    }
+
+    tabIdSeq += 1;
+    const newTab = {
+      id: `tab-${tabIdSeq}`,
+      storyId: spec.storyId,
+      title: spec.tabTitle || spec.url,
+      url: spec.url,
+      httpsSecure: spec.httpsSecure !== false,
+      kind: "story-page",
+      storySpec: spec,
+      resolved: false,
+    };
+    tabs.push(newTab);
+    activeTabId = newTab.id;
+    open();
+    return newTab;
+  }
+
   function closeTab(id) {
     const idx = tabs.findIndex((t) => t.id === id);
     if (idx === -1) return;
     const closing = tabs[idx];
-    if (closing.eventId && !closing.resolved) {
+    if (closing.kind === "story-page" && closing.storySpec && !closing.resolved) {
+      closing.resolved = true;
+      if (typeof closing.storySpec.onDismiss === "function") {
+        closing.storySpec.onDismiss();
+      }
+    } else if (closing.eventId && !closing.resolved) {
       events.resolveEvent(closing.eventId, "deleted", { targetId: closing.linkId || closing.eventId });
       closing.resolved = true;
     }
@@ -114,6 +155,115 @@ export function createBrowserApp({ os, events }) {
         "Сетевой адаптер Windows отключён в Параметрах (режим изоляции). Ни один сайт или вредонос не может передавать данные.";
       off.append(h, p);
       page.appendChild(off);
+      return page;
+    }
+
+    // 1.5 Сюжетная интерактивная веб-страница (без подсказок — реальная страница в Edge!)
+    if (tab.kind === "story-page" && tab.storySpec) {
+      const sp = tab.storySpec;
+      const box = document.createElement("div");
+      box.className = `edge-story edge-story--${sp.theme || "light"}`;
+
+      const card = document.createElement("div");
+      card.className = "edge-story__card";
+
+      const brandRow = document.createElement("div");
+      brandRow.className = "edge-story__brand";
+      const bTitle = document.createElement("span");
+      bTitle.className = "edge-story__brand-title";
+      bTitle.append(
+        createIcon(sp.brandIcon || "globe", { size: 20 }),
+        document.createTextNode(sp.brandName || "Сайт")
+      );
+      brandRow.appendChild(bTitle);
+
+      if (typeof sp.countdownSec === "number") {
+        let secs = sp.countdownSec;
+        const tPill = document.createElement("span");
+        tPill.className = "story-web__timer tabular-nums";
+        const tVal = document.createElement("span");
+        const fmt = (n) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+        tVal.textContent = fmt(secs);
+        const iv = setInterval(() => {
+          secs = secs > 1 ? secs - 1 : sp.countdownSec;
+          tVal.textContent = fmt(secs);
+        }, 1000);
+        activeTimers.add(iv);
+        tPill.append(createIcon("clock", { size: 14 }), tVal);
+        brandRow.appendChild(tPill);
+      }
+
+      const h = document.createElement("h2");
+      h.className = "edge-story__heading";
+      h.textContent = sp.heading;
+
+      card.append(brandRow, h);
+
+      if (sp.text) {
+        const p = document.createElement("p");
+        p.className = "edge-story__text";
+        p.textContent = sp.text;
+        card.appendChild(p);
+      }
+
+      if (Array.isArray(sp.fields) && sp.fields.length > 0) {
+        const fieldsWrap = document.createElement("div");
+        fieldsWrap.className = "edge-story__fields";
+        for (const f of sp.fields) {
+          const group = document.createElement("label");
+          group.className = "edge-story__field";
+          const lbl = document.createElement("span");
+          lbl.textContent = f.label;
+          const inp = document.createElement("input");
+          inp.type = f.type || "text";
+          inp.className = "edge-story__input";
+          inp.placeholder = f.placeholder || "";
+          inp.disabled = Boolean(tab.resolved);
+          group.append(lbl, inp);
+          fieldsWrap.appendChild(group);
+        }
+        card.appendChild(fieldsWrap);
+      }
+
+      const acts = document.createElement("div");
+      acts.className = "edge-story__actions";
+
+      if (tab.resolved) {
+        const donePill = document.createElement("span");
+        donePill.className = "badge badge--neutral";
+        donePill.textContent = sp.resolvedLabel || "Действие выполнено";
+        acts.appendChild(donePill);
+      } else {
+        if (sp.submitLabel) {
+          const submitBtn = document.createElement("button");
+          submitBtn.type = "button";
+          submitBtn.className = "btn btn--primary btn--sm";
+          submitBtn.textContent = sp.submitLabel;
+          submitBtn.addEventListener("click", () => {
+            if (tab.resolved) return;
+            tab.resolved = true;
+            sp.resolvedLabel = sp.submittedStatus || "Данные отправлены";
+            if (typeof sp.onSubmit === "function") sp.onSubmit();
+            closeTab(tab.id);
+          });
+          acts.appendChild(submitBtn);
+        }
+
+        if (sp.closeLabel) {
+          const closeBtn = document.createElement("button");
+          closeBtn.type = "button";
+          closeBtn.className = "btn btn--secondary btn--sm";
+          closeBtn.textContent = sp.closeLabel;
+          closeBtn.addEventListener("click", () => {
+            closeTab(tab.id);
+          });
+          acts.appendChild(closeBtn);
+        }
+      }
+
+      card.appendChild(acts);
+      box.appendChild(card);
+      page.appendChild(box);
       return page;
     }
 
@@ -338,6 +488,7 @@ export function createBrowserApp({ os, events }) {
   }
 
   function render() {
+    clearBrowserTimers();
     if (!rootEl) return;
     rootEl.replaceChildren();
 
@@ -414,27 +565,38 @@ export function createBrowserApp({ os, events }) {
 
     const addressBox = document.createElement("div");
     addressBox.className = "edge-address";
-    const lockIcon = createIcon(activeTab.url.startsWith("https://") ? "lock" : "globe", { size: 13 });
+    const isHttpStory = activeTab.kind === "story-page" && activeTab.httpsSecure === false;
+    if (isHttpStory) {
+      const warnChip = document.createElement("span");
+      warnChip.className = "edge-address__insecure";
+      warnChip.append(createIcon("alertTriangle", { size: 12 }), document.createTextNode("Не защищено"));
+      addressBox.appendChild(warnChip);
+    } else {
+      const lockIcon = createIcon(activeTab.url.startsWith("https://") ? "lock" : "globe", { size: 13 });
+      addressBox.appendChild(lockIcon);
+    }
     const urlSpan = document.createElement("span");
     urlSpan.className = "edge-address__text";
     urlSpan.setAttribute("translate", "no");
     urlSpan.textContent = activeTab.url;
-    addressBox.append(lockIcon, urlSpan);
+    addressBox.appendChild(urlSpan);
 
-    // Кнопка расширения SafeCheck в панели Edge
-    const scBtn = document.createElement("button");
-    scBtn.type = "button";
-    scBtn.className = "edge-sc-ext";
-    scBtn.title = "Проверить текущую страницу в SafeCheck";
-    scBtn.append(createIcon("shieldCheck", { size: 14 }), document.createTextNode("SafeCheck"));
-    scBtn.disabled = !activeTab.linkId || !SIM_LINKS[activeTab.linkId];
-    scBtn.addEventListener("click", () => {
-      if (activeTab.linkId && SIM_LINKS[activeTab.linkId]) {
-        os.openApp("safecheck", { kind: "link", target: SIM_LINKS[activeTab.linkId] });
-      }
-    });
-
-    navBar.append(homeBtn, addressBox, scBtn);
+    // Кнопка расширения SafeCheck (скрыта на сюжетных слепых страницах!)
+    navBar.append(homeBtn, addressBox);
+    if (activeTab.kind !== "story-page") {
+      const scBtn = document.createElement("button");
+      scBtn.type = "button";
+      scBtn.className = "edge-sc-ext";
+      scBtn.title = "Проверить текущую страницу в SafeCheck";
+      scBtn.append(createIcon("shieldCheck", { size: 14 }), document.createTextNode("SafeCheck"));
+      scBtn.disabled = !activeTab.linkId || !SIM_LINKS[activeTab.linkId];
+      scBtn.addEventListener("click", () => {
+        if (activeTab.linkId && SIM_LINKS[activeTab.linkId]) {
+          os.openApp("safecheck", { kind: "link", target: SIM_LINKS[activeTab.linkId] });
+        }
+      });
+      navBar.appendChild(scBtn);
+    }
 
     // 3. Содержимое страницы
     const content = renderPageContent(activeTab);
@@ -474,6 +636,16 @@ export function createBrowserApp({ os, events }) {
       minHeight: 360,
       content: rootEl,
       onClose: () => {
+        clearBrowserTimers();
+        // Если ученик закрыл всё окно Edge, пока открыта нерешённая сюжетная вкладка — засчитываем закрытие вкладки!
+        for (const tb of tabs) {
+          if (tb.kind === "story-page" && tb.storySpec && !tb.resolved) {
+            tb.resolved = true;
+            if (typeof tb.storySpec.onDismiss === "function") {
+              tb.storySpec.onDismiss();
+            }
+          }
+        }
         rootEl = null;
       },
     });
@@ -485,6 +657,7 @@ export function createBrowserApp({ os, events }) {
   return {
     open,
     openLinkInTab,
+    openStoryPage,
     handleEvent,
   };
 }

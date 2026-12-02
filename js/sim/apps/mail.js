@@ -268,7 +268,74 @@ export function createMailApp({ os, events }) {
 
       readPane.append(subj, senderBox, body);
 
-      if (selected.fileId && SIM_FILES[selected.fileId]) {
+      if (selected.isStory) {
+        if (selected.storyLinkUrl) {
+          const linkBtn = document.createElement("button");
+          linkBtn.type = "button";
+          linkBtn.className = "mail-link-card";
+          linkBtn.setAttribute("translate", "no");
+          linkBtn.append(createIcon("link", { size: 15 }), document.createTextNode(selected.storyLinkUrl));
+          linkBtn.addEventListener("click", () => {
+            if (typeof selected.onStoryLinkClick === "function") selected.onStoryLinkClick();
+          });
+          readPane.appendChild(linkBtn);
+        }
+
+        if (selected.afterLinkText) {
+          const afterP = document.createElement("p");
+          afterP.className = "mail-read__body";
+          afterP.textContent = selected.afterLinkText;
+          readPane.appendChild(afterP);
+        }
+
+        if (selected.fileId && SIM_FILES[selected.fileId]) {
+          const fileObj = SIM_FILES[selected.fileId];
+          const att = document.createElement("button");
+          att.type = "button";
+          att.className = "mail-att-card";
+          att.appendChild(createWinIcon(getFileWinIconName(fileObj.name), { size: 28 }));
+
+          const info = document.createElement("span");
+          info.className = "mail-att-card__info";
+          const fn = document.createElement("strong");
+          fn.setAttribute("translate", "no");
+          fn.textContent = fileObj.name;
+          const fs = document.createElement("span");
+          fs.className = "tabular-nums";
+          fs.textContent = `${(fileObj.sizeKb / 1024).toFixed(1)} МБ · Нажмите, чтобы открыть`;
+          info.append(fn, fs);
+          att.appendChild(info);
+
+          att.addEventListener("click", () => {
+            if (typeof selected.onStoryFileClick === "function") selected.onStoryFileClick(fileObj);
+          });
+          att.addEventListener("contextmenu", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            os.openPropertiesWindow(fileObj);
+          });
+          readPane.appendChild(att);
+        }
+
+        const bar = document.createElement("div");
+        bar.className = "mail-actions";
+        if (Array.isArray(selected.storyActions) && selected.storyActions.length > 0 && !selected.storyStatus) {
+          for (const act of selected.storyActions) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn btn--secondary btn--sm";
+            btn.textContent = act.label;
+            btn.addEventListener("click", () => act.onClick());
+            bar.appendChild(btn);
+          }
+        } else if (selected.storyStatus) {
+          const pill = document.createElement("span");
+          pill.className = "badge badge--info";
+          pill.textContent = selected.storyStatus;
+          bar.appendChild(pill);
+        }
+        readPane.appendChild(bar);
+      } else if (selected.fileId && SIM_FILES[selected.fileId]) {
         const fileObj = SIM_FILES[selected.fileId];
         const att = document.createElement("button");
         att.type = "button";
@@ -398,6 +465,14 @@ export function createMailApp({ os, events }) {
         target.unread = false;
         syncTaskbarBadge();
       }
+    } else {
+      const unreadMail = messages.find((m) => m.folder === "inbox" && m.unread);
+      if (unreadMail) {
+        activeFolder = "inbox";
+        selectedId = unreadMail.id;
+        unreadMail.unread = false;
+        syncTaskbarBadge();
+      }
     }
 
     const existing = wm.getWindow("app-mail");
@@ -427,12 +502,66 @@ export function createMailApp({ os, events }) {
     });
   }
 
+  function pushStoryMail(opts) {
+    const mail = {
+      id: opts.mailId || `story-mail-${Date.now()}`,
+      isStory: true,
+      folder: "inbox",
+      fromName: opts.fromName,
+      fromEmail: opts.fromEmail,
+      subject: opts.subject,
+      time: opts.time || os.getGameTime(),
+      unread: true,
+      body: opts.body,
+      storyLinkUrl: opts.linkUrl || "",
+      onStoryLinkClick: opts.onLinkClick || null,
+      afterLinkText: opts.afterLinkText || "",
+      fileId: opts.fileId || null,
+      onStoryFileClick: opts.onFileClick || null,
+      storyActions: opts.actions || [],
+      storyStatus: "",
+    };
+
+    messages.unshift(mail);
+    if (opts.fileId && SIM_FILES[opts.fileId]) {
+      os.addDownload(SIM_FILES[opts.fileId]);
+    }
+    syncTaskbarBadge();
+    render();
+
+    if (opts.notifyTitle) {
+      os.notify({
+        app: "Почта",
+        title: opts.notifyTitle,
+        message: opts.notifyBody || opts.subject,
+        winIcon: "mail",
+        onClick: () => open({ mailId: mail.id }),
+      });
+    }
+    return mail;
+  }
+
+  function resolveStoryMail(mailId, statusLabel, moveToFolder = null) {
+    const target = messages.find((m) => m.id === mailId);
+    if (!target) return;
+    target.storyActions = [];
+    target.storyStatus = statusLabel || "Готово";
+    target.unread = false;
+    if (moveToFolder) {
+      target.folder = moveToFolder;
+    }
+    syncTaskbarBadge();
+    render();
+  }
+
   os.subscribeState(() => render());
   os.registerApp("mail", (_api, payload) => open(payload));
 
   return {
     open,
     handleEvent,
+    pushStoryMail,
+    resolveStoryMail,
     getUnreadCount,
   };
 }

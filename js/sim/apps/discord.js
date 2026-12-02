@@ -581,6 +581,40 @@ export function createDiscordApp({ os, events }) {
           body.appendChild(fileBtn);
         }
 
+        if (msg.storyLinkUrl) {
+          const sLinkBtn = document.createElement("button");
+          sLinkBtn.type = "button";
+          sLinkBtn.className = "dc-attachment dc-attachment--link";
+          sLinkBtn.setAttribute("translate", "no");
+          sLinkBtn.append(createIcon("link", { size: 15 }), document.createTextNode(msg.storyLinkUrl));
+          sLinkBtn.addEventListener("click", () => {
+            if (typeof msg.onStoryLinkClick === "function") msg.onStoryLinkClick();
+          });
+          body.appendChild(sLinkBtn);
+        }
+
+        if (Array.isArray(msg.storyActions) && msg.storyActions.length > 0 && !msg.storyStatus) {
+          const actionBar = document.createElement("div");
+          actionBar.className = "dc-msg__actions";
+          for (const act of msg.storyActions) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "dc-action-btn";
+            btn.textContent = act.label;
+            btn.addEventListener("click", () => act.onClick());
+            actionBar.appendChild(btn);
+          }
+          body.appendChild(actionBar);
+        } else if (msg.storyStatus) {
+          const actionBar = document.createElement("div");
+          actionBar.className = "dc-msg__actions";
+          const pill = document.createElement("span");
+          pill.className = "dc-status-pill";
+          pill.textContent = msg.storyStatus;
+          actionBar.appendChild(pill);
+          body.appendChild(actionBar);
+        }
+
         if (msg.eventId && !msg.isCompromisedSelf) {
           const actionBar = document.createElement("div");
           actionBar.className = "dc-msg__actions";
@@ -740,6 +774,14 @@ export function createDiscordApp({ os, events }) {
         target.unread = 0;
         syncTaskbarBadge();
       }
+    } else {
+      const unreadCh = channels.find((c) => c.unread > 0);
+      if (unreadCh) {
+        activeChannelId = unreadCh.id;
+        activeServer = unreadCh.kind === "dm" ? "dm" : "club";
+        unreadCh.unread = 0;
+        syncTaskbarBadge();
+      }
     }
 
     const existing = wm.getWindow("app-discord");
@@ -770,11 +812,119 @@ export function createDiscordApp({ os, events }) {
     });
   }
 
+  function pushStoryMessage(opts) {
+    let ch = channels.find((c) => c.id === opts.channelId);
+    if (!ch) {
+      ch = {
+        id: opts.channelId,
+        kind: "dm",
+        name: opts.channelName || opts.author,
+        topic: opts.topic || "Личные сообщения",
+        avatar: opts.avatar || "?",
+        avatarColor: opts.avatarColor || "#5865F2",
+        unread: 0,
+        messages: [],
+      };
+      channels.push(ch);
+    }
+
+    const msg = {
+      id: opts.msgId || `story-dc-${Date.now()}`,
+      author: opts.author,
+      avatar: opts.avatar || "?",
+      avatarColor: opts.avatarColor || "#5865F2",
+      time: opts.time || os.getGameTime(),
+      text: opts.text,
+      storyLinkUrl: opts.linkUrl || "",
+      onStoryLinkClick: opts.onLinkClick || null,
+      storyActions: opts.actions || [],
+      storyStatus: "",
+      deleted: false,
+    };
+    ch.messages.push(msg);
+
+    const win = os.getWindowManager()?.getWindow("app-discord");
+    const viewing = Boolean(win && !win.isMinimized && activeChannelId === ch.id);
+    if (!viewing) {
+      ch.unread += 1;
+      syncTaskbarBadge();
+    }
+    render();
+
+    if (opts.notifyTitle) {
+      os.notify({
+        app: "Discord",
+        title: opts.notifyTitle,
+        message: opts.notifyBody || opts.text.slice(0, 90),
+        winIcon: "discord",
+        onClick: () => open({ channelId: ch.id }),
+      });
+    }
+    return msg;
+  }
+
+  function addStoryFollowUp(channelId, opts) {
+    const ch = channels.find((c) => c.id === channelId);
+    if (!ch) return;
+    // Скрываем кнопки на старом сообщении
+    for (const m of ch.messages) {
+      if (m.storyActions && m.storyActions.length > 0 && !m.storyStatus) {
+        m.storyActions = [];
+      }
+    }
+    if (opts.outText) {
+      ch.messages.push({
+        id: `story-dc-me-${Date.now()}`,
+        author: os.getPlayerName() || "Вы",
+        avatar: (os.getPlayerName() || "В")[0].toUpperCase(),
+        avatarColor: "#3B5BFF",
+        time: opts.time || os.getGameTime(),
+        text: opts.outText,
+      });
+      render();
+    }
+
+    if (opts.replyText) {
+      setTimeout(() => {
+        ch.messages.push({
+          id: `story-dc-rep-${Date.now()}`,
+          author: opts.replyAuthor,
+          avatar: opts.replyAvatar || "?",
+          avatarColor: opts.replyColor || "#5865F2",
+          time: opts.time || os.getGameTime(),
+          text: opts.replyText,
+          storyLinkUrl: opts.linkUrl || "",
+          onStoryLinkClick: opts.onLinkClick || null,
+          storyActions: opts.actions || [],
+          storyStatus: "",
+        });
+        render();
+      }, 550);
+    }
+  }
+
+  function resolveStoryChannel(channelId, statusLabel) {
+    const ch = channels.find((c) => c.id === channelId);
+    if (!ch) return;
+    for (const m of ch.messages) {
+      if (m.storyActions && m.storyActions.length > 0) {
+        m.storyActions = [];
+        m.storyStatus = statusLabel || "Завершено";
+      }
+    }
+    ch.unread = 0;
+    syncTaskbarBadge();
+    render();
+  }
+
   os.registerApp("discord", (_api, payload) => open(payload));
 
   return {
     open,
     handleEvent,
+    pushStoryMessage,
+    addStoryFollowUp,
+    resolveStoryChannel,
     getTotalUnread,
   };
 }

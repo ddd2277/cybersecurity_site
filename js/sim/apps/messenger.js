@@ -326,6 +326,25 @@ export function createMessengerApp({ os, events }) {
         txt.textContent = msg.text;
         bubble.appendChild(txt);
 
+        if (msg.storyLinkUrl) {
+          const linkBtn = document.createElement("button");
+          linkBtn.type = "button";
+          linkBtn.className = "dc-attachment dc-attachment--link";
+          linkBtn.setAttribute("translate", "no");
+          linkBtn.append(createIcon("link", { size: 14 }), document.createTextNode(msg.storyLinkUrl));
+          linkBtn.addEventListener("click", () => {
+            if (typeof msg.onStoryLinkClick === "function") msg.onStoryLinkClick();
+          });
+          bubble.appendChild(linkBtn);
+        }
+
+        if (msg.afterLinkText) {
+          const afterTxt = document.createElement("p");
+          afterTxt.className = "tg-bubble__text";
+          afterTxt.textContent = msg.afterLinkText;
+          bubble.appendChild(afterTxt);
+        }
+
         // Вложение в стиле Telegram (круглая синяя кнопка файла + имя + размер)
         if (msg.fileId && SIM_FILES[msg.fileId]) {
           const fileObj = SIM_FILES[msg.fileId];
@@ -340,20 +359,53 @@ export function createMessengerApp({ os, events }) {
           const meta = document.createElement("span");
           meta.className = "tg-file-card__meta";
           const fn = document.createElement("strong");
+          fn.setAttribute("translate", "no");
           fn.textContent = fileObj.name;
           const fs = document.createElement("span");
           fs.className = "tabular-nums";
-          fs.textContent = `${fileObj.sizeKb} КБ · ПКМ → SafeCheck`;
+          fs.textContent = msg.isStory ? `${fileObj.sizeKb} КБ · PDF` : `${fileObj.sizeKb} КБ · ПКМ → SafeCheck`;
           meta.append(fn, fs);
 
           card.append(circle, meta);
-          card.addEventListener("click", () => handleOpenMsg(msg));
+          card.addEventListener("click", () => {
+            if (msg.isStory && typeof msg.onStoryFileClick === "function") {
+              msg.onStoryFileClick(fileObj);
+            } else {
+              handleOpenMsg(msg);
+            }
+          });
           card.addEventListener("contextmenu", (e) => {
             e.preventDefault();
             e.stopPropagation();
-            showFileMenu(e.clientX, e.clientY, fileObj, msg);
+            if (msg.isStory) {
+              os.openPropertiesWindow(fileObj);
+            } else {
+              showFileMenu(e.clientX, e.clientY, fileObj, msg);
+            }
           });
           bubble.appendChild(card);
+        }
+
+        if (Array.isArray(msg.storyActions) && msg.storyActions.length > 0 && !msg.storyStatus) {
+          const acts = document.createElement("div");
+          acts.className = "tg-bubble__actions";
+          for (const act of msg.storyActions) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "dc-action-btn";
+            btn.textContent = act.label;
+            btn.addEventListener("click", () => act.onClick());
+            acts.appendChild(btn);
+          }
+          bubble.appendChild(acts);
+        } else if (msg.storyStatus) {
+          const acts = document.createElement("div");
+          acts.className = "tg-bubble__actions";
+          const pill = document.createElement("span");
+          pill.className = "dc-status-pill";
+          pill.textContent = msg.storyStatus;
+          acts.appendChild(pill);
+          bubble.appendChild(acts);
         }
 
         if (msg.eventId) {
@@ -467,6 +519,13 @@ export function createMessengerApp({ os, events }) {
         target.unread = 0;
         syncTaskbarBadge();
       }
+    } else {
+      const unreadChat = chats.find((c) => c.unread > 0);
+      if (unreadChat) {
+        activeChatId = unreadChat.id;
+        unreadChat.unread = 0;
+        syncTaskbarBadge();
+      }
     }
 
     const existing = wm.getWindow("app-messenger");
@@ -497,11 +556,131 @@ export function createMessengerApp({ os, events }) {
     });
   }
 
+  function pushStoryMessage(opts) {
+    let chat = chats.find((c) => c.id === opts.chatId);
+    if (!chat) {
+      chat = {
+        id: opts.chatId,
+        name: opts.chatName,
+        avatar: opts.avatar || "?",
+        color: opts.color || "#0EA5E9",
+        folder: opts.folder || "personal",
+        subtitle: opts.subtitle || "в сети",
+        unread: 0,
+        messages: [],
+      };
+      chats.unshift(chat);
+    }
+
+    const msg = {
+      id: opts.msgId || `story-tg-${Date.now()}`,
+      isStory: true,
+      out: false,
+      author: opts.author || chat.name,
+      time: opts.time || os.getGameTime(),
+      text: opts.text,
+      storyLinkUrl: opts.linkUrl || "",
+      onStoryLinkClick: opts.onLinkClick || null,
+      afterLinkText: opts.afterLinkText || "",
+      fileId: opts.fileId || null,
+      onStoryFileClick: opts.onFileClick || null,
+      storyActions: opts.actions || [],
+      storyStatus: "",
+      deleted: false,
+    };
+    chat.messages.push(msg);
+
+    if (opts.fileId && SIM_FILES[opts.fileId]) {
+      os.addDownload(SIM_FILES[opts.fileId]);
+    }
+
+    const win = os.getWindowManager()?.getWindow("app-messenger");
+    const viewing = Boolean(win && !win.isMinimized && activeChatId === chat.id);
+    if (!viewing) {
+      chat.unread += 1;
+      syncTaskbarBadge();
+    }
+    render();
+
+    if (opts.notifyTitle) {
+      os.notify({
+        app: "Telegram",
+        title: opts.notifyTitle,
+        message: opts.notifyBody || opts.text.slice(0, 90),
+        winIcon: "messenger",
+        onClick: () => open({ chatId: chat.id }),
+      });
+    }
+    return msg;
+  }
+
+  function addStoryFollowUp(chatId, opts) {
+    const chat = chats.find((c) => c.id === chatId);
+    if (!chat) return;
+    for (const m of chat.messages) {
+      if (m.storyActions && m.storyActions.length > 0 && !m.storyStatus) {
+        m.storyActions = [];
+      }
+    }
+    if (opts.outText) {
+      chat.messages.push({
+        id: `story-tg-me-${Date.now()}`,
+        out: true,
+        time: opts.time || os.getGameTime(),
+        text: opts.outText,
+      });
+      render();
+    }
+    if (opts.replyText) {
+      setTimeout(() => {
+        chat.messages.push({
+          id: `story-tg-rep-${Date.now()}`,
+          isStory: true,
+          out: false,
+          author: opts.replyAuthor || chat.name,
+          time: opts.time || os.getGameTime(),
+          text: opts.replyText,
+          storyLinkUrl: opts.linkUrl || "",
+          onStoryLinkClick: opts.onLinkClick || null,
+          storyActions: opts.actions || [],
+          storyStatus: "",
+        });
+        render();
+      }, 550);
+    }
+  }
+
+  function resolveStoryChat(chatId, statusLabel, { deleteLast = false, postOutMessage = "" } = {}) {
+    const chat = chats.find((c) => c.id === chatId);
+    if (!chat) return;
+    for (const m of chat.messages) {
+      if (m.storyActions && m.storyActions.length > 0) {
+        m.storyActions = [];
+        m.storyStatus = statusLabel || "Завершено";
+        if (deleteLast) m.deleted = true;
+      }
+    }
+    if (postOutMessage) {
+      chat.messages.push({
+        id: `story-tg-act-${Date.now()}`,
+        out: true,
+        time: os.getGameTime(),
+        text: postOutMessage,
+      });
+    }
+    chat.unread = 0;
+    syncTaskbarBadge();
+    render();
+  }
+
   os.registerApp("messenger", (_api, payload) => open(payload));
 
   return {
     open,
     handleEvent,
+    pushStoryMessage,
+    addStoryFollowUp,
+    resolveStoryChat,
     getTotalUnread,
   };
 }

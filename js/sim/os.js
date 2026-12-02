@@ -14,6 +14,7 @@
 
 import { SIM_FILES } from "../../data/files.js";
 import { getSimUI } from "../../data/sim-ui.js";
+import { STORY_UI } from "../../data/story-test.js";
 import { createIcon } from "../icons.js";
 import { load, save } from "../storage.js";
 import { createBrowserApp } from "./apps/browser.js";
@@ -26,9 +27,9 @@ import { createNotepadApp } from "./apps/notepad.js";
 import { createSettingsApp } from "./apps/settings.js";
 import { createTaskManagerApp } from "./apps/taskmgr.js";
 import { createEventEngine } from "./events.js";
-import { renderResultsScreen } from "./results.js";
 import { createSafeCheckApp } from "./safecheck.js";
 import { createScoreEngine } from "./score.js";
+import { createStoryDirector, renderStoryResultsView } from "./storyDirector.js";
 import { createWinIcon, getFileWinIconName } from "./winIcons.js";
 import { createWindowManager } from "./windowManager.js";
 
@@ -210,6 +211,9 @@ export function initSimulatorPage() {
   let scoreEngine = null;
   /** @type {ReturnType<typeof createEventEngine> | null} */
   let eventEngine = null;
+  /** @type {ReturnType<typeof createStoryDirector> | null} */
+  let storyDirector = null;
+  let storyClockText = "18:12";
   /** @type {ReturnType<typeof createSafeCheckApp> | null} */
   let safeCheckApp = null;
   let discordApp = null;
@@ -224,50 +228,27 @@ export function initSimulatorPage() {
 
   // --- Предпусковой экран правил ---
   function renderIntro() {
-    const doneLessons = ["1", "2", "3", "4", "5", "6"].filter(
-      (k) => load().lessons[k] === "done"
-    ).length;
-
-    const heading = document.getElementById("sim-intro-heading");
-    const subtitle = document.getElementById("sim-intro-subtitle");
-    const rulesList = document.getElementById("sim-intro-rules");
-    const progressNote = document.getElementById("sim-intro-progress");
+    const ui = STORY_UI.intro;
+    const nameInput = document.getElementById("sim-player-name");
+    if (nameInput instanceof HTMLInputElement) {
+      nameInput.value = load().playerName || "";
+    }
     const startBtn = document.getElementById("sim-start-btn");
+    if (startBtn) {
+      startBtn.replaceChildren(
+        createIcon("monitor", { size: 17 }),
+        document.createTextNode("Включить ПК (Windows 11)")
+      );
+    }
     const lessonsBtn = document.getElementById("sim-back-lessons");
-
-    if (heading) heading.textContent = t.intro.heading;
-    if (subtitle) subtitle.textContent = t.intro.subtitle;
-    if (startBtn) startBtn.textContent = t.intro.startButton;
-    if (lessonsBtn) lessonsBtn.textContent = t.intro.backToLessons;
-    if (progressNote) {
-      progressNote.textContent = t.intro.lessonsProgressNote.replace("{done}", String(doneLessons));
-    }
-
-    if (rulesList) {
-      rulesList.replaceChildren();
-      const ruleIcons = ["mail", "shieldCheck", "scale"];
-      t.intro.rules.forEach((ruleText, idx) => {
-        const li = document.createElement("li");
-        li.className = "sim-intro-rules__item";
-
-        const iconBox = document.createElement("span");
-        iconBox.className = "sim-intro-rules__icon";
-        iconBox.appendChild(createIcon(ruleIcons[idx] || "info", { size: 18 }));
-
-        const textSpan = document.createElement("span");
-        textSpan.textContent = ruleText;
-
-        li.append(iconBox, textSpan);
-        rulesList.appendChild(li);
-      });
-    }
+    if (lessonsBtn) lessonsBtn.textContent = ui.backToLessons;
   }
 
   // =========================================================================
   // Сборка DOM оболочки Windows 11 (1-в-1)
   // =========================================================================
 
-  // 1. Верхняя компактная панель рейтингов (HUD)
+  // 1. Верхняя нейтральная сюжетная панель (без спойлеров баллов и подсказок!)
   const hudEl = document.createElement("header");
   hudEl.className = "sim-hud";
   hudEl.setAttribute("aria-label", t.hud.regionLabel);
@@ -275,68 +256,36 @@ export function initSimulatorPage() {
   const hudMetrics = document.createElement("div");
   hudMetrics.className = "sim-hud__metrics";
 
-  const hudSecurity = document.createElement("div");
-  hudSecurity.className = "sim-hud__item";
-  const hudSecIcon = document.createElement("span");
-  hudSecIcon.className = "sim-hud__icon sim-hud__icon--safe";
-  hudSecIcon.appendChild(createIcon("shieldCheck", { size: 15 }));
-  const hudSecLabel = document.createElement("span");
-  hudSecLabel.className = "sim-hud__label";
-  hudSecLabel.textContent = t.hud.securityLabel;
-  const hudSecVal = document.createElement("strong");
-  hudSecVal.className = "sim-hud__value tabular-nums";
-  hudSecVal.textContent = "100/100";
-  hudSecurity.append(hudSecIcon, hudSecLabel, hudSecVal);
+  const hudStepText = document.createElement("span");
+  hudStepText.className = "story-topbar__step tabular-nums";
+  hudStepText.textContent = "Ситуация 1 из 6";
 
-  const hudAccounts = document.createElement("div");
-  hudAccounts.className = "sim-hud__item sim-hud__accounts";
-  const hudAccLabel = document.createElement("span");
-  hudAccLabel.className = "sim-hud__label";
-  hudAccLabel.textContent = `${t.hud.accountsLabel}:`;
-  hudAccounts.appendChild(hudAccLabel);
+  const hudStepDots = document.createElement("div");
+  hudStepDots.className = "story-topbar__dots";
+  hudStepDots.setAttribute("aria-hidden", "true");
+
+  const hudFocusBtn = document.createElement("button");
+  hudFocusBtn.type = "button";
+  hudFocusBtn.className = "sim-hud__story-open";
+  hudFocusBtn.textContent = "Ожидаем сообщение…";
+  hudFocusBtn.addEventListener("click", () => {
+    if (storyDirector) storyDirector.focusActive();
+  });
+
+  // Скрытые заглушки для обратной совместимости updateHud
+  const hudSecIcon = document.createElement("span");
+  const hudSecVal = document.createElement("strong");
+  const hudBalVal = document.createElement("strong");
+  const hudTimeVal = document.createElement("strong");
   const accountChips = {};
   for (const key of ["discord", "mail", "bank"]) {
     const chip = document.createElement("span");
-    chip.className = "sim-acc-chip sim-acc-chip--ok";
-    chip.dataset.account = key;
-    const iconEl = createIcon("checkCircle", { size: 13 });
-    const nameEl = document.createElement("span");
-    nameEl.textContent = t.hud.accounts[key];
     const srState = document.createElement("span");
-    srState.className = "visually-hidden";
-    srState.textContent = `: ${t.hud.accountStates.ok}`;
-    chip.append(iconEl, nameEl, srState);
+    chip.append(createIcon("checkCircle", { size: 13 }), document.createElement("span"), srState);
     accountChips[key] = { chip, srState };
-    hudAccounts.appendChild(chip);
   }
 
-  const hudTime = document.createElement("div");
-  hudTime.className = "sim-hud__item";
-  const hudTimeIcon = document.createElement("span");
-  hudTimeIcon.className = "sim-hud__icon";
-  hudTimeIcon.appendChild(createIcon("clock", { size: 15 }));
-  const hudTimeLabel = document.createElement("span");
-  hudTimeLabel.className = "sim-hud__label";
-  hudTimeLabel.textContent = t.hud.timeLabel;
-  const hudTimeVal = document.createElement("strong");
-  hudTimeVal.className = "sim-hud__value tabular-nums";
-  hudTimeVal.textContent = formatCountdown(SESSION_DURATION_SEC);
-  hudTime.append(hudTimeIcon, hudTimeLabel, hudTimeVal);
-
-  const hudBalance = document.createElement("div");
-  hudBalance.className = "sim-hud__item";
-  const hudBalIcon = document.createElement("span");
-  hudBalIcon.className = "sim-hud__icon";
-  hudBalIcon.appendChild(createIcon("scale", { size: 15 }));
-  const hudBalLabel = document.createElement("span");
-  hudBalLabel.className = "sim-hud__label";
-  hudBalLabel.textContent = t.hud.balanceLabel;
-  const hudBalVal = document.createElement("strong");
-  hudBalVal.className = "sim-hud__value tabular-nums";
-  hudBalVal.textContent = "100%";
-  hudBalance.append(hudBalIcon, hudBalLabel, hudBalVal);
-
-  hudMetrics.append(hudSecurity, hudAccounts, hudTime, hudBalance);
+  hudMetrics.append(hudStepText, hudStepDots, hudFocusBtn);
 
   const hudActions = document.createElement("div");
   hudActions.className = "sim-hud__actions";
@@ -344,10 +293,7 @@ export function initSimulatorPage() {
   const hudFinishBtn = document.createElement("button");
   hudFinishBtn.type = "button";
   hudFinishBtn.className = "sim-hud__finish";
-  hudFinishBtn.append(
-    createIcon("award", { size: 14 }),
-    document.createTextNode(t.hud.finishButton)
-  );
+  hudFinishBtn.hidden = true;
 
   const hudExitBtn = document.createElement("button");
   hudExitBtn.type = "button";
@@ -357,8 +303,26 @@ export function initSimulatorPage() {
     document.createTextNode(t.hud.exitButton)
   );
 
-  hudActions.append(hudFinishBtn, hudExitBtn);
+  hudActions.append(hudExitBtn);
   hudEl.append(hudMetrics, hudActions);
+
+  function syncStoryHud({ step, total, appLabel, time }) {
+    hudStepText.textContent = `Ситуация ${step} из ${total}`;
+    hudStepDots.replaceChildren();
+    for (let i = 1; i <= total; i += 1) {
+      const dot = document.createElement("span");
+      dot.className = "story-topbar__dot";
+      if (i < step) dot.classList.add("is-done");
+      else if (i === step) dot.classList.add("is-current");
+      hudStepDots.appendChild(dot);
+    }
+    hudFocusBtn.replaceChildren(
+      createIcon("bell", { size: 13 }),
+      document.createTextNode(`Входящее: ${appLabel}`)
+    );
+    storyClockText = time || storyClockText;
+    clockTimeEl.textContent = storyClockText;
+  }
 
   // 2. Рабочий стол Windows 11 (обои Bloom + значки + окна)
   const desktopArea = document.createElement("div");
@@ -1271,17 +1235,16 @@ export function initSimulatorPage() {
       document.createTextNode(file.name)
     );
 
-    const badge = document.createElement("span");
-    badge.className = "badge badge--safe";
-    badge.textContent = "Безопасный учебный файл";
-
     const p = document.createElement("p");
     p.className = "sim-doc-viewer__line";
-    p.textContent = file.name.endsWith(".jpg")
-      ? "Изображение открыто в просмотрщике Фотографии Windows 11: «Билеты в театр · Суббота, 18:00, ряд 7, места 12–13»."
-      : `Документ «${file.name}» проверен и открыт только для чтения. Внутри только учебный текст без макросов и скрытых скриптов.`;
+    p.textContent =
+      file.id === "story-file-sirius-pdf"
+        ? "Расписание школьного этапа олимпиады «Сириус» 2026: Информатика — 18 октября, Математика — 22 октября. Регистрация на edu.sirius.online."
+        : file.name.endsWith(".jpg")
+          ? "Изображение открыто в просмотрщике Фотографии Windows 11."
+          : `Документ «${file.name}» открыт для чтения.`;
 
-    wrap.append(head, badge, p);
+    wrap.append(head, p);
 
     wm.openWindow({
       id: `preview-${file.id}`,
@@ -1680,9 +1643,18 @@ export function initSimulatorPage() {
   // =========================================================================
 
   function startSession() {
+    const nameInput = document.getElementById("sim-player-name");
+    if (nameInput instanceof HTMLInputElement) {
+      const entered = nameInput.value.trim();
+      if (entered !== (load().playerName || "")) {
+        save({ playerName: entered });
+      }
+    }
+
     sessionActive = true;
     remainingSec = SESSION_DURATION_SEC;
     elapsedSec = 0;
+    storyClockText = "18:12";
     notifications = [];
     desktopFiles = [{ ...t.sampleDesktopFile }];
     downloadedFiles = [];
@@ -1697,6 +1669,10 @@ export function initSimulatorPage() {
       bank: { passwordChanged: false, twoFA: false },
     };
 
+    if (storyDirector) {
+      storyDirector.destroy();
+      storyDirector = null;
+    }
     if (safeCheckApp) {
       safeCheckApp.destroy();
       safeCheckApp = null;
@@ -1715,34 +1691,15 @@ export function initSimulatorPage() {
     setWallpaper("bloom-dark");
     networkOnline = true;
     syncTrayIcons();
-    clockTimeEl.textContent = formatGameClock(START_GAME_MINUTES);
-    hudTimeVal.textContent = formatCountdown(remainingSec);
+    clockTimeEl.textContent = storyClockText;
 
-    // Инициализируем ВСЕ приложения Windows 11
+    // Инициализируем ВСЕ реальные приложения Windows 11
     scoreEngine = createScoreEngine((hudPatch) => updateHud(hudPatch));
     safeCheckApp = createSafeCheckApp({ os: api, score: scoreEngine });
-
     eventEngine = createEventEngine({
       score: scoreEngine,
       getElapsedSeconds: () => elapsedSec,
-      onDispatch: (simEvent) => {
-        if (simEvent.app === "discord" && discordApp) discordApp.handleEvent(simEvent);
-        else if (simEvent.app === "messenger" && messengerApp) messengerApp.handleEvent(simEvent);
-        else if (simEvent.app === "mail" && mailApp) mailApp.handleEvent(simEvent);
-        else if (simEvent.app === "browser" && browserApp) browserApp.handleEvent(simEvent);
-      },
-      onMalwareSpawn: (fileId) => {
-        const f = SIM_FILES[fileId];
-        if (f) addActiveThreat(f);
-      },
-      onOutcomeToast: (simEvent, action, outcome) => {
-        notify({
-          app: "SafeCheck Academy",
-          title: simEvent.malicious && action === "opened" ? "Зафиксирована угроза" : "Решение записано",
-          message: outcome.feedback,
-          winIcon: simEvent.malicious && action === "opened" ? "defender" : "safecheck",
-        });
-      },
+      onDispatch: () => {},
     });
 
     discordApp = createDiscordApp({ os: api, events: eventEngine });
@@ -1761,34 +1718,27 @@ export function initSimulatorPage() {
     renderStartApps("");
     renderStartRecommended();
 
-    clearInterval(tickTimer);
-    tickTimer = setInterval(() => {
-      if (!sessionActive) return;
-      elapsedSec += 1;
-      remainingSec = Math.max(0, SESSION_DURATION_SEC - elapsedSec);
-      hudTimeVal.textContent = formatCountdown(remainingSec);
-      clockTimeEl.textContent = formatGameClock(START_GAME_MINUTES + Math.floor(elapsedSec / 10));
-
-      if (eventEngine) eventEngine.tick(elapsedSec);
-      if (remainingSec <= 0) finishTestAndShowResults();
-    }, 1000);
-
-    setTimeout(() => {
-      if (!sessionActive) return;
-      notify({
-        app: "Windows 11 · SafeCheck",
-        title: t.notifications.welcomeTitle,
-        message: t.notifications.welcomeBody,
-        winIcon: "win11",
-        onClick: () => openApp("discord"),
-      });
-    }, 500);
+    // Последовательный слепой сюжет из 6 ситуаций прямо на живом ПК Windows 11
+    storyDirector = createStoryDirector({
+      os: api,
+      discordApp,
+      messengerApp,
+      mailApp,
+      browserApp,
+      onProgress: (info) => syncStoryHud(info),
+      onComplete: (finalData) => showStoryResults(finalData),
+    });
+    storyDirector.start();
   }
 
   function stopShellOnly() {
     sessionActive = false;
     clearInterval(tickTimer);
     tickTimer = null;
+    if (storyDirector) {
+      storyDirector.destroy();
+      storyDirector = null;
+    }
     closePopups();
     toastStackEl.replaceChildren();
     appBadges.clear();
@@ -1801,39 +1751,30 @@ export function initSimulatorPage() {
     document.body.classList.remove("is-sim-active");
   }
 
-  function finishTestAndShowResults() {
-    const snap = scoreEngine ? scoreEngine.getSnapshot() : null;
+  function showStoryResults(finalData) {
     stopShellOnly();
-
-    if (snap) {
-      const stored = load();
-      const history = Array.isArray(stored.testHistory) ? stored.testHistory : [];
-      history.unshift({
-        date: new Date().toISOString(),
-        rating: snap.finalRating,
-        security: snap.security,
-        balance: snap.balance,
-        score: snap.score,
-        eventsHandled: snap.log.length,
-      });
-      save({
-        testHistory: history.slice(0, 10),
-        xp: (stored.xp || 0) + Math.max(20, Math.round(snap.finalRating)),
-      });
-    }
-
-    if (resultsSection && snap) {
+    if (resultsSection) {
       introSection.hidden = true;
       resultsSection.hidden = false;
-      renderResultsScreen(resultsSection, {
-        snapshot: snap,
+      renderStoryResultsView(resultsSection, {
+        security: finalData.security,
+        attention: finalData.attention,
+        results: finalData.results,
         playerName: load().playerName,
         onRestart: () => startSession(),
-        onBackToLessons: () => {},
       });
+      window.scrollTo({ top: 0, behavior: "auto" });
     } else {
       introSection.hidden = false;
       renderIntro();
+    }
+  }
+
+  function finishTestAndShowResults() {
+    if (storyDirector) {
+      showStoryResults(storyDirector.getSnapshot());
+    } else {
+      exitSession();
     }
   }
 
@@ -2000,7 +1941,7 @@ export function initSimulatorPage() {
     getWindowManager: () => wm,
     getScoreEngine: () => scoreEngine,
     getEventEngine: () => eventEngine,
-    getGameTime: () => formatGameClock(START_GAME_MINUTES + Math.floor(elapsedSec / 10)),
+    getGameTime: () => storyClockText,
     getElapsedSeconds: () => elapsedSec,
     finishTestAndShowResults,
     exitSession,
@@ -2014,61 +1955,116 @@ export function initSimulatorPage() {
  * Монтирует экран финального теста (предпусковой экран правил + оболочка Windows 11 + экран итогов).
  */
 export function mountSimulator(container) {
-  const t = getSimUI();
+  const ui = STORY_UI.intro;
 
   const introSection = document.createElement("section");
   introSection.id = "sim-intro";
-  introSection.className = "sim-intro";
+  introSection.className = "story-intro";
   introSection.setAttribute("aria-labelledby", "sim-intro-heading");
 
   const wrap = document.createElement("div");
   wrap.className = "container";
 
   const card = document.createElement("div");
-  card.className = "card sim-intro__card";
+  card.className = "card story-intro__card";
 
-  const head = document.createElement("div");
+  const hero = document.createElement("div");
+  hero.className = "story-intro__hero";
+
+  const media = document.createElement("div");
+  media.className = "story-intro__media";
+  const img = document.createElement("img");
+  img.src = "assets/img/pillar-sim.webp";
+  img.width = 960;
+  img.height = 536;
+  img.alt = "Рабочий стол Windows 11 для практического теста";
+  img.decoding = "async";
+  media.appendChild(img);
+
+  const headCopy = document.createElement("div");
+  headCopy.className = "story-intro__copy";
+
   const h1 = document.createElement("h1");
   h1.id = "sim-intro-heading";
-  h1.textContent = t.intro.heading;
+  h1.textContent = "Практический тест на ПК Windows 11";
 
   const subtitle = document.createElement("p");
   subtitle.id = "sim-intro-subtitle";
-  subtitle.className = "sim-intro__subtitle";
+  subtitle.className = "story-intro__subtitle";
+  subtitle.textContent =
+    "Настоящий рабочий стол с Discord, Telegram, Почтой и браузером. 6 ситуаций приходят по очереди — без подсказок до финала.";
 
-  head.append(h1, subtitle);
+  const pills = document.createElement("div");
+  pills.className = "story-intro__pills";
+  for (const label of ["Живой ПК Windows 11", "6 ситуаций по очереди", "Оценка 2–5 + разбор"]) {
+    const b = document.createElement("span");
+    b.className = "badge badge--accent";
+    b.textContent = label;
+    pills.appendChild(b);
+  }
 
-  const rulesList = document.createElement("ul");
-  rulesList.id = "sim-intro-rules";
-  rulesList.className = "sim-intro-rules";
+  headCopy.append(h1, subtitle, pills);
+  hero.append(media, headCopy);
 
-  const progressNote = document.createElement("p");
-  progressNote.id = "sim-intro-progress";
-  progressNote.className = "sim-intro__progress";
+  const tiles = document.createElement("ul");
+  tiles.className = "story-intro__tiles";
+  for (const item of ui.highlights) {
+    const li = document.createElement("li");
+    li.className = "story-intro__tile";
+
+    const ic = document.createElement("span");
+    ic.className = "story-intro__tile-icon";
+    ic.appendChild(createIcon(item.icon, { size: 18 }));
+
+    const body = document.createElement("div");
+    body.className = "story-intro__tile-body";
+    const strong = document.createElement("strong");
+    strong.textContent = item.title;
+    const p = document.createElement("p");
+    p.textContent = item.text;
+    body.append(strong, p);
+
+    li.append(ic, body);
+    tiles.appendChild(li);
+  }
+
+  const nameRow = document.createElement("div");
+  nameRow.className = "story-intro__name";
+  const nameLabel = document.createElement("label");
+  nameLabel.setAttribute("for", "sim-player-name");
+  nameLabel.className = "story-intro__name-label";
+  nameLabel.textContent = ui.nameLabel;
+  const nameInput = document.createElement("input");
+  nameInput.id = "sim-player-name";
+  nameInput.type = "text";
+  nameInput.maxLength = 48;
+  nameInput.className = "story-intro__name-input";
+  nameInput.placeholder = ui.namePlaceholder;
+  nameRow.append(nameLabel, nameInput);
 
   const actions = document.createElement("div");
-  actions.className = "sim-intro__actions";
+  actions.className = "story-intro__actions";
 
   const startBtn = document.createElement("button");
   startBtn.type = "button";
   startBtn.id = "sim-start-btn";
   startBtn.className = "btn btn--primary";
-  startBtn.textContent = t.intro.startButton;
+  startBtn.append(createIcon("monitor", { size: 17 }), document.createTextNode("Включить ПК (Windows 11)"));
 
   const backBtn = document.createElement("a");
   backBtn.id = "sim-back-lessons";
   backBtn.className = "btn btn--secondary";
   backBtn.href = "#/lessons";
-  backBtn.textContent = t.intro.backToLessons;
+  backBtn.textContent = ui.backToLessons;
 
   actions.append(startBtn, backBtn);
-  card.append(head, rulesList, progressNote, actions);
+  card.append(hero, tiles, nameRow, actions);
   wrap.appendChild(card);
   introSection.appendChild(wrap);
 
   const resultsSection = document.createElement("section");
   resultsSection.id = "sim-results-view";
-  resultsSection.className = "sim-results-section";
+  resultsSection.className = "story-results";
   resultsSection.hidden = true;
 
   const shellRoot = document.createElement("div");
