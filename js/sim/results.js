@@ -1,14 +1,30 @@
-import { submitTestResult, calcGrade } from '../resultsSync.js';
 /**
  * Экран итогов финального теста Windows 11 + генератор сертификата PNG на HTML5 Canvas.
  *
  * Показывает:
- * - итоговый рейтинг (/100), Безопасность ПК, Аккаунты, Баланс осторожности и Бонус реагирования;
+ * - итоговый рейтинг (/100), оценку (2–5), Безопасность ПК, Аккаунты, Баланс осторожности и Бонус реагирования;
+ * - автоматическую отправку результата в журнал администратора;
  * - полный журнал решений с разбором пропущенных признаков простыми словами;
  * - скачивание красивого сертификата SafeCheck Academy в формате PNG без внешних библиотек.
  */
 
 import { createIcon } from "../icons.js";
+import {
+  submitTestResult,
+  getStudentProfile,
+  isProfileComplete,
+} from "../resultsSync.js";
+
+/**
+ * Переводит итоговый рейтинг (/100) в школьную оценку от 2 до 5.
+ * @param {number} rating
+ */
+export function getSchoolGrade(rating) {
+  if (rating >= 88) return 5;
+  if (rating >= 70) return 4;
+  if (rating >= 50) return 3;
+  return 2;
+}
 
 /**
  * Определяет ранг по итоговому рейтингу теста.
@@ -136,7 +152,7 @@ export function downloadCertificatePng(info) {
   ctx.fillStyle = "#64748B";
   ctx.font = "500 18px system-ui, -apple-system, sans-serif";
   ctx.fillText(`Дата прохождения: ${info.dateStr}`, 112, 718);
-  ctx.fillText("SafeCheck Academy · Локальный сертификат (без передачи данных)", 540, 718);
+  ctx.fillText("SafeCheck Academy · Локальный сертификат", 540, 718);
 
   const link = document.createElement("a");
   link.download = `SafeCheck-Certificate-${info.rating}.png`;
@@ -158,6 +174,14 @@ export function renderResultsScreen(mountEl, { snapshot, playerName, onRestart, 
   mountEl.replaceChildren();
 
   const rank = getTestRank(snapshot.finalRating);
+  const schoolGrade = getSchoolGrade(snapshot.finalRating);
+  const accOkCount = Object.values(snapshot.accounts).filter((s) => s === "ok").length;
+  const profile = getStudentProfile();
+  const profileReady = isProfileComplete(profile);
+  const resolvedName = profileReady
+    ? `${profile.lastName} ${profile.firstName} (${profile.schoolClass})`
+    : playerName;
+
   const dateStr = new Intl.DateTimeFormat("ru-RU", {
     day: "2-digit",
     month: "long",
@@ -181,18 +205,42 @@ export function renderResultsScreen(mountEl, { snapshot, playerName, onRestart, 
   const headCopy = document.createElement("div");
   const h1 = document.createElement("h1");
   h1.className = "sim-results__title";
-  h1.textContent = `Итог теста: ${snapshot.finalRating} из 100`;
+  h1.textContent = `Итог теста: ${snapshot.finalRating} из 100 · Оценка ${schoolGrade}`;
   const sub = document.createElement("p");
   sub.className = "sim-results__rank";
   sub.textContent = `${rank.title} · ${dateStr}`;
   headCopy.append(h1, sub);
   head.append(iconBox, headCopy);
 
+  // Статус отправки оценки администратору
+  const syncBanner = document.createElement("p");
+  syncBanner.className = "sc-form-msg";
+  syncBanner.setAttribute("aria-live", "polite");
+  syncBanner.textContent = "Сохраняем результат в журнал...";
+
+  submitTestResult({
+    grade: schoolGrade,
+    security: snapshot.security,
+    attention: snapshot.balance,
+    status: `${rank.title} (${snapshot.finalRating}/100)`,
+    details: `Аккаунты: ${accOkCount}/3, Решений: ${snapshot.log.length}`,
+  }).then(({ synced }) => {
+    if (!profileReady) {
+      syncBanner.className = "sc-callout sc-callout--warn";
+      syncBanner.textContent =
+        "Результат сохранён без имени — заполните Фамилию, Имя и Класс в разделе «Профиль», чтобы учитель видел ваши оценки.";
+      return;
+    }
+    syncBanner.className = "sc-form-msg sc-form-msg--safe";
+    syncBanner.textContent = synced
+      ? `Оценка (${schoolGrade}) отправлена в журнал учителя для: ${resolvedName}.`
+      : `Оценка (${schoolGrade}) сохранена локально для: ${resolvedName}.`;
+  });
+
   // 4 крупных показателя
   const stats = document.createElement("div");
   stats.className = "sim-results__stats";
 
-  const accOkCount = Object.values(snapshot.accounts).filter((s) => s === "ok").length;
   for (const s of [
     { label: "Безопасность ПК", val: `${snapshot.security}/100` },
     { label: "Защита аккаунтов", val: `${accOkCount} из 3` },
@@ -220,7 +268,7 @@ export function renderResultsScreen(mountEl, { snapshot, playerName, onRestart, 
   certBtn.append(createIcon("download", { size: 18 }), document.createTextNode("Скачать сертификат (PNG)"));
   certBtn.addEventListener("click", () => {
     downloadCertificatePng({
-      playerName,
+      playerName: resolvedName,
       rating: snapshot.finalRating,
       security: snapshot.security,
       balance: snapshot.balance,
@@ -258,9 +306,9 @@ export function renderResultsScreen(mountEl, { snapshot, playerName, onRestart, 
       incList.appendChild(li);
     }
     incBox.append(incH, incList);
-    card.append(head, stats, actions, incBox);
+    card.append(head, syncBanner, stats, actions, incBox);
   } else {
-    card.append(head, stats, actions);
+    card.append(head, syncBanner, stats, actions);
   }
 
   // Журнал решений с пропущенными признаками
