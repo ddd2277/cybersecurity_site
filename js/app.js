@@ -6,8 +6,11 @@
 import { getUI } from "../data/ui.js";
 import { initAmbientBackground } from "./ambient.js";
 import { mountHome } from "./home.js";
+import { renderLabPage } from "./lab.js";
 import { initLayout } from "./layout.js";
 import { mountLessonPlayer, mountLessonsList } from "./lessons.js";
+import { renderProfilePage } from "./profile.js";
+import { renderAdminPage } from "./resultsSync.js";
 import { startRouter } from "./router.js";
 import { mountSimulator } from "./sim/os.js";
 
@@ -70,7 +73,7 @@ function bootstrap() {
     },
     lab: {
       title: t.titles.lab,
-      mount: createPlaceholderMount("lab"),
+      mount: renderLabPage,
     },
     lessons: {
       title: t.titles.lessons,
@@ -86,7 +89,11 @@ function bootstrap() {
     },
     profile: {
       title: t.titles.profile,
-      mount: createPlaceholderMount("profile"),
+      mount: renderProfilePage,
+    },
+    admin: {
+      title: "Журнал оценок — SafeCheck Academy",
+      mount: renderAdminPage,
     },
     about: {
       title: t.titles.about,
