@@ -1,3 +1,4 @@
+import { submitTestResult, calcGrade } from '../resultsSync.js';
 /**
  * Экран итогов финального теста Windows 11 + генератор сертификата PNG на HTML5 Canvas.
  *
