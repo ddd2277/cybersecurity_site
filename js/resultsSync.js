@@ -3,7 +3,7 @@ const STORAGE_KEY = 'safecheck';
 
 // Вставь сюда URL веб-приложения из Google Apps Script (см. Шаг 5).
 // Если оставить пустым — результаты сохраняются локально в браузере (удобно для тестов).
-export const RESULTS_API_URL = 'https://script.google.com/macros/s/AKfycbzwRIZEIERUtEDKWOaCqcM8pD8NbviD-VZ56eInJQwr6TldhWSG4nwLgYcyQfLVUHy_/exec';
+export const RESULTS_API_URL = 'https://script.google.com/macros/s/AKfycbwkwK1AWY7nRbGXr-KDXoU052znFxYd-IBSXy8la49imR1-CMU9Sgd6dzByWOrJmgg/exec';
 
 // Локальный PIN для офлайн-режима админки (для онлайна PIN проверяется ещё и в Google Apps Script)
 const LOCAL_ADMIN_PIN = '102026';
