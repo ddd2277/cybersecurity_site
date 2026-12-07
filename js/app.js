@@ -12,12 +12,9 @@ import { mountLessonPlayer, mountLessonsList } from "./lessons.js";
 import { renderProfilePage } from "./profile.js";
 import { renderAdminPage } from "./resultsSync.js";
 import { startRouter } from "./router.js";
+import { enhanceHomeHeroAndScroll, initSmoothWheelScroll } from "./scrollFx.js";
 import { mountSimulator } from "./sim/os.js";
 
-/**
- * Создаёт спокойный временный экран для разделов, которые будут собраны на следующих этапах.
- * @param {string} pageKey
- */
 function createPlaceholderMount(pageKey) {
   return (container) => {
     const t = getUI();
@@ -60,6 +57,7 @@ function createPlaceholderMount(pageKey) {
 function bootstrap() {
   initAmbientBackground();
   initLayout();
+  initSmoothWheelScroll();
 
   const mainContainer = document.getElementById("main-content");
   if (!mainContainer) return;
@@ -69,7 +67,14 @@ function bootstrap() {
   startRouter(mainContainer, {
     home: {
       title: t.titles.home,
-      mount: mountHome,
+      mount: (container, params) => {
+        const homeCleanup = mountHome(container, params);
+        const fxCleanup = enhanceHomeHeroAndScroll(container);
+        return () => {
+          if (typeof fxCleanup === "function") fxCleanup();
+          if (typeof homeCleanup === "function") homeCleanup();
+        };
+      },
     },
     lab: {
       title: t.titles.lab,
