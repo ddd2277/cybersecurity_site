@@ -247,7 +247,7 @@ export function renderAdminPage(container) {
     const table = el('table', 'sc-table');
     const thead = el('thead');
     const headRow = el('tr');
-    ['Дата', 'Ученик', 'Класс', 'Оценка', 'Безопасность', 'Внимательность', 'Статус'].forEach((h) => {
+   ['Дата', 'Фамилия', 'Имя', 'Класс', 'Оценка', 'Безопасность', 'Внимательность', 'Статус'].forEach((h) => {
       headRow.append(el('th', '', h));
     });
     thead.append(headRow);
@@ -273,7 +273,7 @@ export function renderAdminPage(container) {
       if (!filtered.length) {
         const tr = el('tr');
         const td = el('td', 'sc-table__empty', 'Результатов пока нет.');
-        td.colSpan = 7;
+        td.colSpan = 8;
         tr.append(td);
         tbody.append(tr);
         return;
@@ -289,7 +289,8 @@ export function renderAdminPage(container) {
 
         tr.append(
           el('td', 'tabular-nums', r.date || '—'),
-          el('td', 'sc-table__name', `${r.lastName} ${r.firstName}`),
+          el('td', 'sc-table__name', r.lastName || '—'),
+          el('td', 'sc-table__name', r.firstName || '—'),
           el('td', '', r.schoolClass || '—'),
           gradeTd,
           el('td', 'tabular-nums', `${r.security}/100`),
