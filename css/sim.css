@@ -6156,3 +6156,198 @@ html[data-theme="dark"] .sim-shell {
   padding: 8px 12px;
   line-height: 1.38;
 }
+
+/* Панель серверов Discord (Guild Rail) */
+.dc-rail {
+  width: 60px;
+  background: #1e1f22;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 0;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.dc-rail__item {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 0;
+  background: #313338;
+  color: #dbdee1;
+  font-weight: 700;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-radius 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.dc-rail__item:hover,
+.dc-rail__item.is-active {
+  border-radius: 14px;
+  background: #5865f2;
+  color: #ffffff;
+}
+
+.dc-rail__item--util {
+  color: #23a55a;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.dc-rail__item--util:hover {
+  background: #23a55a;
+  color: #ffffff;
+}
+
+.dc-rail__sep {
+  width: 30px;
+  height: 2px;
+  border-radius: 2px;
+  background: #35363c;
+}
+
+.dc-rail__badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #f23f43;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #1e1f22;
+}
+
+.dc-dm-search {
+  width: 100%;
+  height: 28px;
+  border-radius: 4px;
+  border: 0;
+  background: #1e1f22;
+  color: #dbdee1;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.dc-server-chevron {
+  margin-left: auto;
+  opacity: 0.75;
+}
+
+/* Голосовые каналы и плашка подключения */
+.dc-channel-item--voice.is-voice-active {
+  color: #23a55a;
+}
+
+.dc-voice-member {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 28px;
+  font-size: 12px;
+  color: #b5bac1;
+}
+
+.dc-avatar--xs {
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+}
+
+.dc-voice-muted {
+  margin-left: auto;
+  color: #f23f43;
+}
+
+.dc-voice-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #232428;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.dc-voice-status__info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dc-voice-status__ok {
+  font-size: 12px;
+  font-weight: 600;
+  color: #23a55a;
+}
+
+.dc-voice-status__chan {
+  font-size: 11px;
+  color: #949ba4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dc-icon-btn--danger:hover {
+  background: rgba(242, 63, 67, 0.2);
+  color: #f23f43;
+}
+
+/* Приветствие канала и композитор с кнопкой "+" */
+.dc-channel-welcome {
+  padding: 12px 4px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  margin-bottom: 12px;
+}
+
+.dc-channel-welcome__badge {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #41434a;
+  color: #ffffff;
+  font-size: 28px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.dc-channel-welcome h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  color: #f2f3f5;
+}
+
+.dc-channel-welcome p {
+  margin: 0;
+  font-size: 13px;
+  color: #b5bac1;
+}
+
+.dc-composer__attach {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 0;
+  background: #b5bac1;
+  color: #313338;
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
