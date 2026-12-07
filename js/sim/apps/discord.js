@@ -7,6 +7,7 @@
 import { SIM_FILES, SIM_LINKS } from "../../../data/files.js";
 import { getSimUI } from "../../../data/sim-ui.js";
 import { createIcon as icon } from "../../icons.js";
+
 export function createDiscordApp({ os, events }) {
   os.registerApp("discord", (_api, payload) => openDiscord(os, payload || {}));
   return {
@@ -22,6 +23,7 @@ export function openDiscord(os, params = {}) {
   const ui = getSimUI();
   const wm = os.getWindowManager();
   if (!wm) return null;
+
   const existing = wm.getWindow("app-discord");
   if (existing) {
     wm.restoreWindow(existing.id);
@@ -38,8 +40,15 @@ export function openDiscord(os, params = {}) {
   let deafened = false;
   let searchDmQuery = "";
 
+  const rootEl = document.createElement("div");
+  rootEl.className = "dc-window-root";
+  rootEl.style.height = "100%";
+  rootEl.style.display = "flex";
+  rootEl.style.flexDirection = "column";
+
   const win = wm.openWindow({
-    id: "app-discord", winIcon: "discord",
+    id: "app-discord",
+    winIcon: "discord",
     appId: "discord",
     title: ui.discord.windowTitle,
     icon: "discord",
@@ -47,27 +56,33 @@ export function openDiscord(os, params = {}) {
     height: 600,
     minWidth: 700,
     minHeight: 440,
-    render: (body) => {
-      renderDiscord(body);
-    },
+    content: rootEl,
   });
+
+  if (!win) return null;
+  win.bodyEl = rootEl;
+
+  renderDiscord(rootEl);
 
   win._selectChannel = (channelId) => {
     activeChannelId = channelId;
-    const ch = os.state.discordChannels.find((c) => c.id === channelId);
+    const ch = os.state.discordChannels?.find((c) => c.id === channelId);
     if (ch) {
       ch.unread = 0;
       activeServer = ch.kind === "dm" ? "dm" : "server-main";
     }
-    renderDiscord(win.bodyEl);
+    renderDiscord(rootEl);
   };
 
-  const unsubscribe = os.subscribe(() => {
-    if (win.bodyEl) renderDiscord(win.bodyEl);
-  });
-  win.onClose = unsubscribe;
+  const unsubscribe = typeof os.subscribe === "function" ? os.subscribe(() => renderDiscord(rootEl)) : null;
+  const prevOnClose = win.onClose;
+  win.onClose = () => {
+    if (typeof unsubscribe === "function") unsubscribe();
+    if (typeof prevOnClose === "function") prevOnClose();
+  };
 
   function renderDiscord(body) {
+    if (!body) return;
     const channels = os.state.discordChannels || [];
     const current = channels.find((c) => c.id === activeChannelId) || channels[0];
     if (current) current.unread = 0;
@@ -80,6 +95,8 @@ export function openDiscord(os, params = {}) {
     body.innerHTML = "";
     const root = document.createElement("div");
     root.className = "dc-app";
+    root.style.flex = "1";
+    root.style.minHeight = "0";
 
     // 1. Крайняя левая панель серверов (Guild Rail)
     const rail = document.createElement("aside");
@@ -409,6 +426,8 @@ export function openDiscord(os, params = {}) {
 
     body.appendChild(root);
   }
+
+  return win;
 }
 
 function renderDiscordMessage(os, ui, channel, msg) {
