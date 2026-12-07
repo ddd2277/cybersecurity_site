@@ -177,20 +177,21 @@ export function createBrowserApp({ os, events }) {
       );
       brandRow.appendChild(bTitle);
 
-      if (typeof sp._remainingSec !== "number") {
-        sp._remainingSec = sp.countdownSec;
-      }
-      let secs = sp._remainingSec;
-      const tPill = document.createElement("span");
-      tPill.className = "story-web__timer tabular-nums";
-      const tVal = document.createElement("span");
-      const fmt = (n) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
-      tVal.textContent = fmt(secs);
-      const iv = setInterval(() => {
-        secs = secs > 1 ? secs - 1 : sp.countdownSec;
-        sp._remainingSec = secs;
+      if (typeof sp.countdownSec === "number") {
+        if (typeof sp._remainingSec !== "number") {
+          sp._remainingSec = sp.countdownSec;
+        }
+        let secs = sp._remainingSec;
+        const tPill = document.createElement("span");
+        tPill.className = "story-web__timer tabular-nums";
+        const tVal = document.createElement("span");
+        const fmt = (n) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
         tVal.textContent = fmt(secs);
-      }, 1000);
+        const iv = setInterval(() => {
+          secs = secs > 1 ? secs - 1 : sp.countdownSec;
+          sp._remainingSec = secs;
+          tVal.textContent = fmt(secs);
+        }, 1000);
         activeTimers.add(iv);
         tPill.append(createIcon("clock", { size: 14 }), tVal);
         brandRow.appendChild(tPill);
@@ -652,6 +653,7 @@ export function createBrowserApp({ os, events }) {
         rootEl = null;
       },
     });
+  }
 
   os.subscribeState(() => render());
   os.registerApp("browser", (_api, payload) => open(payload));
@@ -663,3 +665,4 @@ export function createBrowserApp({ os, events }) {
     handleEvent,
   };
 }
+Закоммить изменения, подожди ~30–60 секунд обновления GitHub Pages и перезагрузи страницу через `Ctrl + Shift + R`. Если в консоли после этого появится новая ошибка — скинь скриншот вкладки **Console**, сразу разберёмся.
