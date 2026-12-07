@@ -4,9 +4,9 @@
  * управление микрофоном/звуком, реакцию на события и сюжетный режим.
  */
 
-import { getSimUI } from "../data/sim-ui.js";
-import { SIM_FILES, SIM_LINKS } from "../data/files.js";
-import { icon } from "../icons.js";
+import { getSimUI } from "../../data/sim-ui.js";
+import { SIM_FILES, SIM_LINKS } from "../../data/files.js";
+import { icon } from "../../icons.js";
 
 export function openDiscord(os, params = {}) {
   const ui = getSimUI();
