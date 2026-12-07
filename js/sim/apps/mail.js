@@ -299,7 +299,7 @@ export function createMailApp({ os, events }) {
           info.className = "mail-att-card__info";
           const fn = document.createElement("strong");
           fn.setAttribute("translate", "no");
-          fn.textContent = fileObj.name;
+          fn.textContent = formatDisplayFileName(fileObj);
           const fs = document.createElement("span");
           fs.className = "tabular-nums";
           fs.textContent = `${(fileObj.sizeKb / 1024).toFixed(1)} МБ · Нажмите, чтобы открыть`;
@@ -346,7 +346,7 @@ export function createMailApp({ os, events }) {
         const info = document.createElement("span");
         info.className = "mail-att-card__info";
         const fn = document.createElement("strong");
-        fn.textContent = formatDisplayFileName(fileObj);
+        fn.textContent = (fileObj);
         const fs = document.createElement("span");
         fs.className = "tabular-nums";
         fs.textContent = `${fileObj.sizeKb} КБ · ПКМ → SafeCheck / Свойства`;
