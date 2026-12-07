@@ -12,6 +12,32 @@ import { SIM_FILES, SIM_LINKS } from "../../../data/files.js";
 import { getSimUI } from "../../../data/sim-ui.js";
 import { createIcon as icon } from "../../icons.js";
 
+function createWinIcon(name, { size = 20 } = {}) {
+  const map = {
+    mail: "mail",
+    pdf: "fileText",
+    exe: "terminal",
+    zip: "archive",
+    image: "image",
+    doc: "fileText",
+    file: "file",
+  };
+  return icon(map[name] || "file", size);
+}
+
+function getFileWinIconName(fileOrName) {
+  const rawName = typeof fileOrName === "string" ? fileOrName : fileOrName?.name || "";
+  const lower = rawName.toLowerCase();
+  if (lower.endsWith(".exe")) return "exe";
+  if (lower.endsWith(".pdf")) return "pdf";
+  if (lower.endsWith(".zip") || lower.endsWith(".rar") || lower.endsWith(".7z")) return "zip";
+  if (lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".webp")) {
+    return "image";
+  }
+  if (lower.endsWith(".doc") || lower.endsWith(".docx") || lower.endsWith(".txt")) return "doc";
+  return "file";
+}
+
 export function createMailApp({ os, events }) {
   const t = getSimUI().mail;
 
@@ -273,7 +299,7 @@ export function createMailApp({ os, events }) {
           linkBtn.type = "button";
           linkBtn.className = "mail-link-card";
           linkBtn.setAttribute("translate", "no");
-          linkBtn.append(createIcon("link", { size: 15 }), document.createTextNode(selected.storyLinkUrl));
+          linkBtn.append(icon("link", 15), document.createTextNode(selected.storyLinkUrl));
           linkBtn.addEventListener("click", () => {
             if (typeof selected.onStoryLinkClick === "function") selected.onStoryLinkClick();
           });
@@ -374,7 +400,7 @@ export function createMailApp({ os, events }) {
         linkBtn.type = "button";
         linkBtn.className = "mail-link-card";
         linkBtn.setAttribute("translate", "no");
-        linkBtn.append(createIcon("link", { size: 15 }), document.createTextNode(linkObj.url));
+        linkBtn.append(icon("link", 15), document.createTextNode(linkObj.url));
         linkBtn.addEventListener("click", () => handleOpenAttachmentOrLink(selected));
         linkBtn.addEventListener("contextmenu", (e) => {
           e.preventDefault();
@@ -406,7 +432,7 @@ export function createMailApp({ os, events }) {
           scanBtn.type = "button";
           scanBtn.className = "btn btn--primary btn--sm";
           scanBtn.append(
-            createIcon("shieldCheck", { size: 14 }),
+            icon("shieldCheck", 14),
             document.createTextNode("Проверить в SafeCheck")
           );
           scanBtn.addEventListener("click", () => os.openApp("safecheck", scanTarget));
