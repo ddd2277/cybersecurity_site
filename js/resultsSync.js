@@ -1,5 +1,5 @@
 // js/resultsSync.js
-const STORAGE_KEY = 'safecheck';
+const STORAGE_KEY = 'safecheck_student_v1';
 
 // Вставь сюда URL веб-приложения из Google Apps Script (см. Шаг 5).
 // Если оставить пустым — результаты сохраняются локально в браузере (удобно для тестов).
@@ -48,6 +48,11 @@ export function saveStudentProfile({ firstName, lastName, schoolClass }) {
   };
   writeStore(store);
   return store.profile;
+}
+export function clearStudentProfile() {
+  const store = readStore();
+  delete store.profile;
+  writeStore(store);
 }
 
 export function getLocalAttempts() {
