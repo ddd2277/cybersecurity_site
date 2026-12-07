@@ -561,7 +561,3 @@ function escapeHtml(str) {
 function escapeAttr(str) {
   return escapeHtml(str);
 }
-
-export function createDiscordApp(os, params) {
-  return openDiscord(os, params);
-}
