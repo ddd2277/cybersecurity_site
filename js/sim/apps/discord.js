@@ -1,582 +1,926 @@
 /**
- * Реалистичный клиент Discord для симуляции Windows 11.
- * Поддерживает панель серверов, текстовые и голосовые каналы, ЛС,
- * управление микрофоном/звуком, реакцию на события и сюжетный режим.
+ * Аутентичный Discord Desktop внутри симуляции Windows 11.
+ *
+ * - Панель серверов (ЛС + сервер SafeCheck Club), текстовые и голосовые каналы, личные сообщения;
+ * - Микрофон / звук / настройки в нижней панели пользователя;
+ * - Сюжетный режим: pushStoryMessage / addStoryFollowUp / resolveStoryChannel (вызывается storyDirector.js);
+ * - Свободный режим: handleEvent для событий из data/events.js (ПКМ → SafeCheck, Открыть, Пожаловаться, Удалить).
+ *
+ * Всё состояние каналов хранится внутри модуля (как в messenger.js), DOM строится через createElement
+ * без вставки пользовательских строк в innerHTML.
  */
 
 import { SIM_FILES, SIM_LINKS } from "../../../data/files.js";
 import { getSimUI } from "../../../data/sim-ui.js";
-import { createIcon as icon } from "../../icons.js";
+import { createIcon } from "../../icons.js";
 
-export function createDiscordApp({ os, events }) {
-  os.registerApp("discord", (_api, payload) => openDiscord(os, payload || {}));
-  return {
-    open: (payload) => openDiscord(os, payload || {}),
-    handleEvent: () => {},
-    pushStoryMessage: () => {},
-    resolveStoryMessage: () => {},
-    getUnreadCount: () => 0,
-  };
+const VOICE_CHANNELS = [
+  { id: "vc-general", name: "Общий голосовой" },
+  { id: "vc-game", name: "Игровая комната" },
+];
+
+const PLAYER_COLOR = "#3B82F6";
+
+/**
+ * Быстрое создание DOM-элемента.
+ * @param {string} tag
+ * @param {string} [className]
+ * @param {string} [text]
+ */
+function el(tag, className = "", text = "") {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
 }
 
-export function openDiscord(os, params = {}) {
-  const ui = getSimUI();
-  const wm = os.getWindowManager();
-  if (!wm) return null;
+export function createDiscordApp({ os, events }) {
+  const ui = getSimUI().discord;
 
-  const existing = wm.getWindow("app-discord");
-  if (existing) {
-    wm.restoreWindow(existing.id);
-    if (params.channelId && existing._selectChannel) {
-      existing._selectChannel(params.channelId);
-    }
-    return existing;
-  }
+  /** Каналы сервера + личные сообщения (копия начальных данных на каждую сессию). */
+  const channels = ui.channels.map((c) => ({
+    id: c.id,
+    kind: c.kind === "dm" ? "dm" : "channel",
+    name: c.name,
+    topic: c.topic || "",
+    avatar: c.avatar || (c.name || "?")[0].toUpperCase(),
+    avatarColor: c.avatarColor || "#5865F2",
+    unread: 0,
+    messages: (c.initialMessages || []).map((m, idx) => ({
+      id: `${c.id}-init-${idx}`,
+      out: false,
+      ...m,
+    })),
+  }));
 
-  let activeServer = "server-main"; // "dm" | "server-main"
-  let activeChannelId = params.channelId || "ch-general";
+  let activeServer = "server"; // "server" | "dm"
+  let activeChannelId = "ch-general";
   let voiceChannelId = null;
   let muted = false;
   let deafened = false;
-  let searchDmQuery = "";
+  let dmQuery = "";
+  let msgSeq = 0;
+  /** @type {HTMLElement | null} */
+  let rootEl = null;
 
-  const rootEl = document.createElement("div");
-  rootEl.className = "dc-window-root";
-  rootEl.style.height = "100%";
-  rootEl.style.display = "flex";
-  rootEl.style.flexDirection = "column";
+  function nextId(prefix) {
+    msgSeq += 1;
+    return `${prefix}-${Date.now()}-${msgSeq}`;
+  }
 
-  const win = wm.openWindow({
-    id: "app-discord",
-    winIcon: "discord",
-    appId: "discord",
-    title: ui.discord.windowTitle,
-    icon: "discord",
-    width: 960,
-    height: 600,
-    minWidth: 700,
-    minHeight: 440,
-    content: rootEl,
-  });
+  function getPlayerName() {
+    return (typeof os.getPlayerName === "function" && os.getPlayerName()) || "Ученик";
+  }
 
-  if (!win) return null;
-  win.bodyEl = rootEl;
+  function getChannel(id) {
+    return channels.find((c) => c.id === id) || null;
+  }
 
-  renderDiscord(rootEl);
+  function getUnreadCount() {
+    return channels.reduce((sum, c) => sum + (c.unread || 0), 0);
+  }
 
-  win._selectChannel = (channelId) => {
-    activeChannelId = channelId;
-    const ch = os.state.discordChannels?.find((c) => c.id === channelId);
-    if (ch) {
-      ch.unread = 0;
-      activeServer = ch.kind === "dm" ? "dm" : "server-main";
+  function syncTaskbarBadge() {
+    os.setAppBadge("discord", getUnreadCount());
+  }
+
+  function isViewing(channelId) {
+    const win = os.getWindowManager()?.getWindow("app-discord");
+    return Boolean(win && !win.isMinimized && activeChannelId === channelId);
+  }
+
+  function selectChannel(channelId) {
+    const ch = getChannel(channelId);
+    if (!ch) return false;
+    activeChannelId = ch.id;
+    activeServer = ch.kind === "dm" ? "dm" : "server";
+    ch.unread = 0;
+    syncTaskbarBadge();
+    return true;
+  }
+
+  /** Создаёт (или возвращает) ЛС-канал для сюжетного собеседника. */
+  function ensureDmChannel({ channelId, channelName, topic, avatar, avatarColor }) {
+    let ch = getChannel(channelId);
+    if (!ch) {
+      ch = {
+        id: channelId,
+        kind: "dm",
+        name: channelName || "Неизвестный",
+        topic: topic || "Личная переписка",
+        avatar: avatar || (channelName || "?")[0].toUpperCase(),
+        avatarColor: avatarColor || "#5865F2",
+        unread: 0,
+        messages: [],
+      };
+      // Новые ЛС появляются сверху списка, как в настоящем Discord
+      const firstDmIdx = channels.findIndex((c) => c.kind === "dm");
+      if (firstDmIdx === -1) channels.push(ch);
+      else channels.splice(firstDmIdx, 0, ch);
     }
-    renderDiscord(rootEl);
-  };
+    return ch;
+  }
 
-  const unsubscribe = typeof os.subscribe === "function" ? os.subscribe(() => renderDiscord(rootEl)) : null;
-  const prevOnClose = win.onClose;
-  win.onClose = () => {
-    if (typeof unsubscribe === "function") unsubscribe();
-    if (typeof prevOnClose === "function") prevOnClose();
-  };
-
-  function renderDiscord(body) {
-    if (!body) return;
-    const channels = os.state.discordChannels || [];
-    const current = channels.find((c) => c.id === activeChannelId) || channels[0];
-    if (current) current.unread = 0;
-
-    const isDmMode = activeServer === "dm" || (current && current.kind === "dm");
-    const totalDmUnread = channels
-      .filter((c) => c.kind === "dm")
-      .reduce((acc, c) => acc + (c.unread || 0), 0);
-
-    body.innerHTML = "";
-    const root = document.createElement("div");
-    root.className = "dc-app";
-    root.style.flex = "1";
-    root.style.minHeight = "0";
-
-    // 1. Крайняя левая панель серверов (Guild Rail)
-    const rail = document.createElement("aside");
-    rail.className = "dc-rail";
-    rail.setAttribute("aria-label", "Серверы Discord");
-
-    const dmBtn = document.createElement("button");
-    dmBtn.type = "button";
-    dmBtn.className = `dc-rail__item dc-rail__item--dm${isDmMode ? " is-active" : ""}`;
-    dmBtn.title = "Личные сообщения";
-    dmBtn.innerHTML = `${icon("discord", 22)}${
-      totalDmUnread > 0 ? `<span class="dc-rail__badge">${totalDmUnread}</span>` : ""
-    }`;
-    dmBtn.addEventListener("click", () => {
-      activeServer = "dm";
-      const firstDm = channels.find((c) => c.kind === "dm");
-      if (firstDm) activeChannelId = firstDm.id;
-      renderDiscord(body);
-    });
-    rail.appendChild(dmBtn);
-
-    const railSep = document.createElement("div");
-    railSep.className = "dc-rail__sep";
-    rail.appendChild(railSep);
-
-    const srvBtn = document.createElement("button");
-    srvBtn.type = "button";
-    srvBtn.className = `dc-rail__item${!isDmMode ? " is-active" : ""}`;
-    srvBtn.title = ui.discord.serverName;
-    srvBtn.textContent = "SC";
-    srvBtn.addEventListener("click", () => {
-      activeServer = "server-main";
-      const firstCh = channels.find((c) => c.kind !== "dm");
-      if (firstCh) activeChannelId = firstCh.id;
-      renderDiscord(body);
-    });
-    rail.appendChild(srvBtn);
-
-    const addSrvBtn = document.createElement("button");
-    addSrvBtn.type = "button";
-    addSrvBtn.className = "dc-rail__item dc-rail__item--util";
-    addSrvBtn.title = "Добавить сервер";
-    addSrvBtn.textContent = "+";
-    addSrvBtn.addEventListener("click", () => {
-      os.pushToast({
-        title: "Discord",
-        body: "В учебной сессии доступен сервер SafeCheck Club и личные сообщения.",
-      });
-    });
-    rail.appendChild(addSrvBtn);
-
-    root.appendChild(rail);
-
-    // 2. Панель каналов / списка ЛС
-    const sidebar = document.createElement("aside");
-    sidebar.className = "dc-sidebar";
-
-    const srvHeader = document.createElement("div");
-    srvHeader.className = "dc-server-header";
-    if (isDmMode) {
-      srvHeader.innerHTML = `
-        <input type="search" class="dc-dm-search" placeholder="Найти или начать беседу" value="${escapeAttr(searchDmQuery)}" />
-      `;
-      const searchInput = srvHeader.querySelector("input");
-      searchInput?.addEventListener("input", () => {
-        searchDmQuery = searchInput.value;
-        renderDiscord(body);
-      });
-    } else {
-      srvHeader.innerHTML = `
-        <span class="dc-server-name">${escapeHtml(ui.discord.serverName)}</span>
-        <span class="dc-server-chevron">${icon("chevronDown", 15)}</span>
-      `;
+  function addIncoming(ch, msg, notifyOpts) {
+    ch.messages.push(msg);
+    if (!isViewing(ch.id)) {
+      ch.unread += 1;
+      syncTaskbarBadge();
     }
-    sidebar.appendChild(srvHeader);
+    render();
 
-    const list = document.createElement("div");
-    list.className = "dc-channel-list";
-
-    if (isDmMode) {
-      const dmHeading = document.createElement("div");
-      dmHeading.className = "dc-cat-heading";
-      dmHeading.textContent = ui.discord.dmsHeading;
-      list.appendChild(dmHeading);
-
-      const q = searchDmQuery.trim().toLowerCase();
-      channels
-        .filter((c) => c.kind === "dm" && (!q || c.name.toLowerCase().includes(q)))
-        .forEach((ch) => list.appendChild(buildChannelRow(ch)));
-    } else {
-      const textHeading = document.createElement("div");
-      textHeading.className = "dc-cat-heading";
-      textHeading.textContent = ui.discord.channelsHeading;
-      list.appendChild(textHeading);
-
-      channels
-        .filter((c) => c.kind !== "dm")
-        .forEach((ch) => list.appendChild(buildChannelRow(ch)));
-
-      // Голосовые каналы как в настоящем Discord
-      const voiceHeading = document.createElement("div");
-      voiceHeading.className = "dc-cat-heading";
-      voiceHeading.textContent = ui.discord.voiceHeading || "ГОЛОСОВЫЕ КАНАЛЫ";
-      list.appendChild(voiceHeading);
-
-      [
-        { id: "vc-general", name: "Общий голосовой" },
-        { id: "vc-game", name: "Игровая комната" },
-      ].forEach((vc) => {
-        const isConnected = voiceChannelId === vc.id;
-        const row = document.createElement("button");
-        row.type = "button";
-        row.className = `dc-channel-item dc-channel-item--voice${isConnected ? " is-voice-active" : ""}`;
-        row.innerHTML = `
-          <span class="dc-hash">${icon("volume2", 15)}</span>
-          <span class="dc-channel-name">${escapeHtml(vc.name)}</span>
-        `;
-        row.addEventListener("click", () => {
-          voiceChannelId = isConnected ? null : vc.id;
-          renderDiscord(body);
-        });
-        list.appendChild(row);
-
-        if (isConnected) {
-          const connectedUser = document.createElement("div");
-          connectedUser.className = "dc-voice-member";
-          connectedUser.innerHTML = `
-            <span class="dc-avatar dc-avatar--xs" style="background:#3B82F6">У</span>
-            <span>${escapeHtml(os.state.userName || "Ученик")}</span>
-            ${muted ? `<span class="dc-voice-muted">${icon("micOff", 12)}</span>` : ""}
-          `;
-          list.appendChild(connectedUser);
-        }
+    if (notifyOpts?.title) {
+      os.notify({
+        app: "Discord",
+        title: notifyOpts.title,
+        message: notifyOpts.message || msg.text || "",
+        winIcon: "discord",
+        onClick: () => open({ channelId: ch.id }),
       });
     }
+  }
 
-    function buildChannelRow(ch) {
-      const item = document.createElement("button");
-      item.type = "button";
-      item.className = `dc-channel-item${current && current.id === ch.id ? " is-active" : ""}`;
-      if (ch.kind === "dm") {
-        item.innerHTML = `
-          <span class="dc-avatar dc-avatar--sm" style="background:${ch.avatarColor || "#5865F2"}">
-            ${escapeHtml(ch.avatar || ch.name[0])}
-            <span class="dc-status-dot is-online"></span>
-          </span>
-          <span class="dc-channel-name">${escapeHtml(ch.name)}</span>
-          ${ch.unread ? `<span class="dc-unread-badge">${ch.unread}</span>` : ""}
-        `;
-      } else {
-        item.innerHTML = `
-          <span class="dc-hash">#</span>
-          <span class="dc-channel-name">${escapeHtml(ch.name)}</span>
-          ${ch.unread ? `<span class="dc-unread-badge">${ch.unread}</span>` : ""}
-        `;
+  // =========================================================================
+  // Сюжетный режим (storyDirector.js)
+  // =========================================================================
+
+  function pushStoryMessage(opts) {
+    const ch = ensureDmChannel(opts);
+    const msg = {
+      id: opts.msgId || nextId("story-dc"),
+      isStory: true,
+      out: false,
+      author: opts.author || ch.name,
+      avatar: opts.avatar || ch.avatar,
+      avatarColor: opts.avatarColor || ch.avatarColor,
+      time: opts.time || os.getGameTime(),
+      text: opts.text || "",
+      linkUrl: opts.linkUrl || "",
+      onLinkClick: opts.onLinkClick || null,
+      afterLinkText: opts.afterLinkText || "",
+      fileId: opts.fileId || null,
+      onFileClick: opts.onFileClick || null,
+      storyActions: Array.isArray(opts.actions) ? opts.actions : [],
+      storyStatus: "",
+      deleted: false,
+    };
+
+    if (opts.fileId && SIM_FILES[opts.fileId]) {
+      os.addDownload(SIM_FILES[opts.fileId]);
+    }
+
+    addIncoming(ch, msg, {
+      title: opts.notifyTitle,
+      message: opts.notifyBody || (opts.text || "").slice(0, 90),
+    });
+    return msg;
+  }
+
+  function addStoryFollowUp(channelId, opts = {}) {
+    const ch = getChannel(channelId);
+    if (!ch) return;
+
+    // Старые кнопки исчезают — диалог продолжается
+    for (const m of ch.messages) {
+      if (m.storyActions && m.storyActions.length > 0 && !m.storyStatus) {
+        m.storyActions = [];
       }
-      item.addEventListener("click", () => {
-        activeChannelId = ch.id;
-        ch.unread = 0;
-        renderDiscord(body);
-      });
-      return item;
     }
 
-    sidebar.appendChild(list);
-
-    // Плашка активного голосового подключения (над панелью профиля)
-    if (voiceChannelId) {
-      const vcName = voiceChannelId === "vc-game" ? "Игровая комната" : "Общий голосовой";
-      const voiceBar = document.createElement("div");
-      voiceBar.className = "dc-voice-status";
-      voiceBar.innerHTML = `
-        <div class="dc-voice-status__info">
-          <span class="dc-voice-status__ok">Голосовая связь подключена</span>
-          <span class="dc-voice-status__chan">${escapeHtml(vcName)} / ${escapeHtml(ui.discord.serverName)}</span>
-        </div>
-        <button type="button" class="dc-icon-btn dc-icon-btn--danger" data-action="disconnect" title="Отключиться">
-          ${icon("phoneOff", 15)}
-        </button>
-      `;
-      voiceBar.querySelector('[data-action="disconnect"]')?.addEventListener("click", () => {
-        voiceChannelId = null;
-        renderDiscord(body);
+    if (opts.outText) {
+      ch.messages.push({
+        id: nextId("story-dc-me"),
+        out: true,
+        author: getPlayerName(),
+        time: opts.time || os.getGameTime(),
+        text: opts.outText,
       });
-      sidebar.appendChild(voiceBar);
+    }
+    render();
+
+    if (opts.replyText) {
+      setTimeout(() => {
+        const reply = {
+          id: nextId("story-dc-rep"),
+          isStory: true,
+          out: false,
+          author: opts.replyAuthor || ch.name,
+          avatar: opts.replyAvatar || ch.avatar,
+          avatarColor: opts.replyColor || ch.avatarColor,
+          time: opts.time || os.getGameTime(),
+          text: opts.replyText,
+          linkUrl: opts.linkUrl || "",
+          onLinkClick: opts.onLinkClick || null,
+          storyActions: Array.isArray(opts.actions) ? opts.actions : [],
+          storyStatus: "",
+        };
+        ch.messages.push(reply);
+        if (!isViewing(ch.id)) {
+          ch.unread += 1;
+          syncTaskbarBadge();
+        }
+        render();
+      }, 700);
+    }
+  }
+
+  function resolveStoryChannel(channelId, statusLabel, { deleteLast = false } = {}) {
+    const ch = getChannel(channelId);
+    if (!ch) return;
+    for (const m of ch.messages) {
+      if (m.storyActions && m.storyActions.length > 0) {
+        m.storyActions = [];
+        m.storyStatus = statusLabel || "Завершено";
+        if (deleteLast) m.deleted = true;
+      }
+    }
+    ch.unread = 0;
+    syncTaskbarBadge();
+    render();
+  }
+
+  // =========================================================================
+  // Свободный режим (события из data/events.js)
+  // =========================================================================
+
+  function handleEvent(simEvent) {
+    const p = simEvent.payload || {};
+    let ch = getChannel(p.channelId);
+    if (!ch) {
+      ch = ensureDmChannel({
+        channelId: p.channelId || `dm-${simEvent.id}`,
+        channelName: p.author,
+        avatar: p.avatar,
+      });
     }
 
-    // Нижняя панель пользователя (микрофон + наушники + настройки)
-    const userBar = document.createElement("div");
-    userBar.className = "dc-user-bar";
-    const accOk = os.state.accounts?.discord !== "compromised";
-    userBar.innerHTML = `
-      <span class="dc-avatar dc-avatar--sm" style="background:#3B82F6">
-        У
-        <span class="dc-status-dot ${accOk ? "is-online" : "is-danger"}"></span>
-      </span>
-      <div class="dc-user-meta">
-        <div class="dc-user-name">${escapeHtml(os.state.userName || "Ученик")}</div>
-        <div class="dc-user-tag">${accOk ? "В сети" : "Аккаунт под угрозой"}</div>
-      </div>
-      <div class="dc-user-controls">
-        <button type="button" class="dc-icon-btn${muted ? " is-off" : ""}" data-action="mute" title="${muted ? "Включить микрофон" : "Отключить микрофон"}">
-          ${icon(muted ? "micOff" : "mic", 15)}
-        </button>
-        <button type="button" class="dc-icon-btn${deafened ? " is-off" : ""}" data-action="deafen" title="${deafened ? "Включить звук" : "Отключить звук"}">
-          ${icon(deafened ? "volumeX" : "headphones", 15)}
-        </button>
-        <button type="button" class="dc-icon-btn" data-action="settings" title="Настройки пользователя">
-          ${icon("settings", 15)}
-        </button>
-      </div>
-    `;
-    userBar.querySelector('[data-action="mute"]')?.addEventListener("click", () => {
-      muted = !muted;
-      if (!muted && deafened) deafened = false;
-      renderDiscord(body);
-    });
-    userBar.querySelector('[data-action="deafen"]')?.addEventListener("click", () => {
-      deafened = !deafened;
-      if (deafened) muted = true;
-      renderDiscord(body);
-    });
-    userBar.querySelector('[data-action="settings"]')?.addEventListener("click", () => {
-      os.openApp("settings", { tab: "accounts" });
-    });
-    sidebar.appendChild(userBar);
+    const msg = {
+      id: `dc-evt-${simEvent.id}`,
+      eventId: simEvent.id,
+      out: false,
+      author: p.author || ch.name,
+      avatar: p.avatar || ch.avatar,
+      avatarColor: p.avatarColor || ch.avatarColor,
+      time: os.getGameTime(),
+      text: p.text || "",
+      linkId: p.linkId || null,
+      fileId: p.fileId || null,
+      isCompromisedSelf: Boolean(p.isCompromisedSelf),
+      status: null,
+      deleted: false,
+    };
 
-    root.appendChild(sidebar);
+    if (p.fileId && SIM_FILES[p.fileId]) {
+      os.addDownload(SIM_FILES[p.fileId]);
+    }
 
-    // 3. Основная область чата
-    const main = document.createElement("section");
-    main.className = "dc-main";
+    addIncoming(ch, msg, { title: p.notifyTitle, message: p.notifyBody || p.text });
+  }
 
-    if (current) {
-      const header = document.createElement("header");
-      header.className = "dc-chat-header";
-      header.innerHTML = `
-        <span class="dc-hash">${current.kind === "dm" ? "@" : "#"}</span>
-        <strong class="dc-chat-title">${escapeHtml(current.name)}</strong>
-        ${current.topic ? `<span class="dc-chat-topic">${escapeHtml(current.topic)}</span>` : ""}
-      `;
-      main.appendChild(header);
-
-      const feed = document.createElement("div");
-      feed.className = "dc-feed";
-
-      // Приветственный баннер канала в стиле Discord
-      const welcome = document.createElement("div");
-      welcome.className = "dc-channel-welcome";
-      welcome.innerHTML = `
-        <div class="dc-channel-welcome__badge">${current.kind === "dm" ? "@" : "#"}</div>
-        <h3>${
-          current.kind === "dm"
-            ? `Это начало вашей переписки с ${escapeHtml(current.name)}`
-            : `Добро пожаловать на канал #${escapeHtml(current.name)}!`
-        }</h3>
-        <p>${escapeHtml(current.topic || "Общайтесь и делитесь материалами.")}</p>
-      `;
-      feed.appendChild(welcome);
-
-      (current.messages || []).forEach((msg) => {
-        if (msg.status === "deleted") return;
-        feed.appendChild(renderDiscordMessage(os, ui, current, msg));
+  function resolveEventMsg(msg, action) {
+    if (!msg.eventId || msg.status) return;
+    if (events && typeof events.resolveEvent === "function") {
+      events.resolveEvent(msg.eventId, action, {
+        targetId: msg.fileId || msg.linkId || msg.eventId,
       });
-      main.appendChild(feed);
+    }
+    msg.status = action;
+    if (action === "deleted") msg.deleted = true;
+    render();
+  }
 
-      // Поле ввода сообщения
-      const composer = document.createElement("form");
-      composer.className = "dc-composer";
-      const placeholder = ui.discord.composerPlaceholder.replace(
-        "{channel}",
-        current.kind === "dm" ? `@${current.name}` : `#${current.name}`
-      );
-      composer.innerHTML = `
-        <button type="button" class="dc-composer__attach" title="Прикрепить файл">+</button>
-        <input type="text" class="dc-composer-input" placeholder="${escapeAttr(placeholder)}" />
-        <button type="submit" class="dc-composer-send" aria-label="Отправить">${icon("send", 15)}</button>
-      `;
-      composer.querySelector(".dc-composer__attach")?.addEventListener("click", () => {
-        os.pushToast({
-          title: "Discord",
-          body: "Отправка локальных файлов отключена в целях безопасности тренажёра.",
+  function openEventMsg(msg) {
+    if (msg.deleted) return;
+    const link = msg.linkId ? SIM_LINKS[msg.linkId] : null;
+    const file = msg.fileId ? SIM_FILES[msg.fileId] : null;
+
+    if (link) {
+      if (msg.eventId && !msg.status && events) {
+        events.resolveEvent(msg.eventId, "opened", { targetId: link.id });
+      }
+      msg.status = msg.status || "opened";
+      os.openBrowserLink(link, { eventId: msg.eventId, alreadyResolved: true });
+      render();
+      return;
+    }
+
+    if (file) {
+      os.addDownload(file);
+      const runFile = () => {
+        if (msg.eventId && !msg.status && events) {
+          events.resolveEvent(msg.eventId, "opened", { targetId: file.id });
+        }
+        msg.status = msg.status || "opened";
+        render();
+      };
+      if (file.malicious || (file.fromInternet && !file.signer)) {
+        os.showSmartScreenWarning(file, {
+          onScan: () => os.openApp("safecheck", { kind: "file", target: file }),
+          onRun: runFile,
         });
-      });
-      composer.addEventListener("submit", (e) => {
-        e.preventDefault();
-        const input = composer.querySelector("input");
-        const val = input.value.trim();
-        if (!val) return;
-        os.sendDiscordMessage(current.id, val);
-        input.value = "";
-      });
-      main.appendChild(composer);
+        return;
+      }
+      runFile();
+      os.openFilePreview(file);
+    }
+  }
 
+  // =========================================================================
+  // Отрисовка
+  // =========================================================================
+
+  function render() {
+    if (!rootEl) return;
+
+    // Сохраняем набранный текст в поле ввода при перерисовке (например, если пришло новое сообщение)
+    const prevInput = rootEl.querySelector(".dc-composer-input");
+    const draft = prevInput ? prevInput.value : "";
+    const hadFocus = Boolean(prevInput && document.activeElement === prevInput);
+
+    let current = getChannel(activeChannelId);
+    if (!current) {
+      current = channels.find((c) => (activeServer === "dm" ? c.kind === "dm" : c.kind !== "dm")) || channels[0];
+      if (current) activeChannelId = current.id;
+    }
+    if (current && current.unread) {
+      const win = os.getWindowManager()?.getWindow("app-discord");
+      if (win && !win.isMinimized) {
+        current.unread = 0;
+        syncTaskbarBadge();
+      }
+    }
+
+    rootEl.replaceChildren(buildRail(), buildSidebar(current), buildChat(current));
+
+    const newInput = rootEl.querySelector(".dc-composer-input");
+    if (newInput) {
+      newInput.value = draft;
+      if (hadFocus) newInput.focus();
+    }
+
+    const feed = rootEl.querySelector(".dc-feed");
+    if (feed) {
       requestAnimationFrame(() => {
         feed.scrollTop = feed.scrollHeight;
       });
     }
+  }
 
-    root.appendChild(main);
+  // 1. Крайняя левая панель серверов
+  function buildRail() {
+    const rail = el("nav", "dc-rail");
+    rail.setAttribute("aria-label", "Серверы Discord");
 
-    // 4. Правая колонка участников (только для каналов сервера)
-    if (current && current.kind !== "dm") {
-      const members = document.createElement("aside");
-      members.className = "dc-members";
-      members.innerHTML = `
-        <div class="dc-members-heading">${escapeHtml(ui.discord.membersHeading)}</div>
-        <div class="dc-member-row">
-          <span class="dc-avatar dc-avatar--sm" style="background:#3B82F6">У<span class="dc-status-dot is-online"></span></span>
-          <span>${escapeHtml(os.state.userName || "Ученик")}</span>
-        </div>
-        <div class="dc-member-row">
-          <span class="dc-avatar dc-avatar--sm" style="background:#3B82F6">М<span class="dc-status-dot is-online"></span></span>
-          <span>Макс (друг)</span>
-        </div>
-        <div class="dc-member-row">
-          <span class="dc-avatar dc-avatar--sm" style="background:#EC4899">А<span class="dc-status-dot is-online"></span></span>
-          <span>Аня</span>
-        </div>
-        <div class="dc-member-row">
-          <span class="dc-avatar dc-avatar--sm" style="background:#F59E0B">И<span class="dc-status-dot is-online"></span></span>
-          <span>Илья</span>
-        </div>
-      `;
-      root.appendChild(members);
+    const dmUnread = channels.filter((c) => c.kind === "dm").reduce((s, c) => s + (c.unread || 0), 0);
+    const srvUnread = channels.filter((c) => c.kind !== "dm").reduce((s, c) => s + (c.unread || 0), 0);
+
+    const dmBtn = el("button", `dc-rail__item${activeServer === "dm" ? " is-active" : ""}`);
+    dmBtn.type = "button";
+    dmBtn.title = "Личные сообщения";
+    dmBtn.setAttribute("aria-label", "Личные сообщения");
+    dmBtn.appendChild(createIcon("messageCircle", { size: 20 }));
+    if (dmUnread > 0) dmBtn.appendChild(el("span", "dc-rail__badge tabular-nums", String(dmUnread)));
+    dmBtn.addEventListener("click", () => {
+      activeServer = "dm";
+      const target = channels.find((c) => c.kind === "dm" && c.unread > 0) || channels.find((c) => c.kind === "dm");
+      if (target) selectChannel(target.id);
+      render();
+    });
+
+    const sep = el("div", "dc-rail__sep");
+
+    const srvBtn = el("button", `dc-rail__item${activeServer === "server" ? " is-active" : ""}`, "SC");
+    srvBtn.type = "button";
+    srvBtn.title = ui.serverName;
+    srvBtn.setAttribute("aria-label", ui.serverName);
+    if (srvUnread > 0) srvBtn.appendChild(el("span", "dc-rail__badge tabular-nums", String(srvUnread)));
+    srvBtn.addEventListener("click", () => {
+      activeServer = "server";
+      const target = channels.find((c) => c.kind !== "dm" && c.unread > 0) || channels.find((c) => c.kind !== "dm");
+      if (target) selectChannel(target.id);
+      render();
+    });
+
+    const addBtn = el("button", "dc-rail__item dc-rail__item--util", "+");
+    addBtn.type = "button";
+    addBtn.title = "Добавить сервер";
+    addBtn.addEventListener("click", () => {
+      os.notify({
+        app: "Discord",
+        title: "Добавить сервер",
+        message: "В учебной сессии доступны сервер SafeCheck Club и личные сообщения.",
+        winIcon: "discord",
+      });
+    });
+
+    rail.append(dmBtn, sep, srvBtn, addBtn);
+    return rail;
+  }
+
+  // 2. Панель каналов / список ЛС
+  function buildSidebar(current) {
+    const sidebar = el("aside", "dc-sidebar");
+    const isDm = activeServer === "dm";
+
+    const header = el("div", "dc-server-header");
+    const scroll = el("div", "dc-sidebar__scroll");
+
+    if (isDm) {
+      const search = el("input", "dc-dm-search");
+      search.type = "search";
+      search.placeholder = "Найти или начать беседу";
+      search.value = dmQuery;
+      search.setAttribute("aria-label", "Поиск личных сообщений");
+      search.addEventListener("input", () => {
+        dmQuery = search.value;
+        fillChannelList(scroll, current); // без полной перерисовки — фокус не теряется
+      });
+      header.appendChild(search);
+    } else {
+      header.append(el("span", "dc-server-name", ui.serverName));
+      const chev = el("span", "dc-server-chevron");
+      chev.appendChild(createIcon("chevronDown", { size: 15 }));
+      header.appendChild(chev);
     }
 
-    body.appendChild(root);
-  }
+    fillChannelList(scroll, current);
+    sidebar.append(header, scroll);
 
-  return win;
-}
-
-function renderDiscordMessage(os, ui, channel, msg) {
-  const row = document.createElement("article");
-  row.className = `dc-msg${msg.isCompromisedSelf ? " is-warning" : ""}`;
-
-  const linkObj = msg.linkId ? SIM_LINKS[msg.linkId] : null;
-  const fileObj = msg.fileId ? SIM_FILES[msg.fileId] : null;
-
-  row.innerHTML = `
-    <div class="dc-avatar" style="background:${msg.avatarColor || "#5865F2"}">
-      ${escapeHtml(msg.avatar || msg.author[0])}
-    </div>
-    <div class="dc-msg-body">
-      <div class="dc-msg-head">
-        <strong class="dc-msg-author">${escapeHtml(msg.author)}</strong>
-        <span class="dc-msg-time">${escapeHtml(msg.time || "")}</span>
-        ${
-          msg.status === "reported"
-            ? `<span class="dc-msg-badge is-safe">${escapeHtml(ui.discord.statusReported)}</span>`
-            : msg.status === "opened"
-              ? `<span class="dc-msg-badge">${escapeHtml(ui.discord.statusOpened)}</span>`
-              : ""
-        }
-      </div>
-      <div class="dc-msg-text">${escapeHtml(msg.text)}</div>
-      ${
-        msg.storyLink
-          ? `<a href="#story-link" class="dc-link-card dc-link-card--story">${escapeHtml(msg.storyLink)}</a>`
-          : ""
-      }
-    </div>
-  `;
-
-  const bodyCol = row.querySelector(".dc-msg-body");
-
-  // Сюжетная ссылка — открывается сразу без подсказок
-  if (msg.storyLink) {
-    const storyAnchor = bodyCol.querySelector(".dc-link-card--story");
-    storyAnchor?.addEventListener("click", (e) => {
-      e.preventDefault();
-      if (typeof os.onStoryLinkClick === "function") {
-        os.onStoryLinkClick(msg.storyLink, msg.storyChoiceId);
-      }
-    });
-  }
-
-  // Вложение-ссылка (свободная симуляция)
-  if (linkObj) {
-    const linkCard = document.createElement("div");
-    linkCard.className = "dc-attachment-card";
-    linkCard.innerHTML = `
-      <div class="dc-att-icon">${icon("link", 16)}</div>
-      <div class="dc-att-info">
-        <div class="dc-att-title">${escapeHtml(linkObj.preview?.title || linkObj.url)}</div>
-        <div class="dc-att-url">${escapeHtml(linkObj.url)}</div>
-      </div>
-    `;
-    linkCard.addEventListener("contextmenu", (e) => {
-      e.preventDefault();
-      os.openContextMenu(e.clientX, e.clientY, {
-        kind: "link",
-        id: linkObj.id,
-        name: linkObj.url,
-        eventId: msg.eventId,
+    // Плашка голосового подключения
+    if (voiceChannelId) {
+      const vc = VOICE_CHANNELS.find((v) => v.id === voiceChannelId);
+      const bar = el("div", "dc-voice-status");
+      const info = el("div", "dc-voice-status__info");
+      info.append(
+        el("span", "dc-voice-status__ok", "Голосовая связь подключена"),
+        el("span", "dc-voice-status__chan", `${vc ? vc.name : ""} / ${ui.serverName}`)
+      );
+      const hang = el("button", "dc-ctrl-btn dc-icon-btn--danger");
+      hang.type = "button";
+      hang.title = "Отключиться";
+      hang.setAttribute("aria-label", "Отключиться от голосового канала");
+      hang.appendChild(createIcon("phoneOff", { size: 15 }));
+      hang.addEventListener("click", () => {
+        voiceChannelId = null;
+        render();
       });
+      bar.append(info, hang);
+      sidebar.appendChild(bar);
+    }
+
+    // Нижняя панель пользователя
+    const userBar = el("div", "dc-user-bar");
+    const info = el("div", "dc-user-bar__info");
+    const av = el("span", "dc-mini-avatar", getPlayerName()[0].toUpperCase());
+    av.style.backgroundColor = PLAYER_COLOR;
+    av.appendChild(el("span", "dc-online-dot"));
+    const txt = el("div", "dc-user-bar__text");
+    txt.append(el("strong", "", getPlayerName()), el("span", "", ui.onlineLabel || "В сети"));
+    info.append(av, txt);
+
+    const ctrls = el("div", "dc-user-bar__ctrls");
+    const micBtn = el("button", `dc-ctrl-btn${muted ? " is-off" : ""}`);
+    micBtn.type = "button";
+    micBtn.title = muted ? "Включить микрофон" : "Отключить микрофон";
+    micBtn.setAttribute("aria-label", micBtn.title);
+    micBtn.appendChild(createIcon(muted ? "micOff" : "mic", { size: 16 }));
+    micBtn.addEventListener("click", () => {
+      muted = !muted;
+      if (!muted) deafened = false;
+      render();
     });
-    bodyCol.appendChild(linkCard);
+
+    const deafBtn = el("button", `dc-ctrl-btn${deafened ? " is-off" : ""}`);
+    deafBtn.type = "button";
+    deafBtn.title = deafened ? "Включить звук" : "Отключить звук";
+    deafBtn.setAttribute("aria-label", deafBtn.title);
+    deafBtn.appendChild(createIcon(deafened ? "volumeX" : "headphones", { size: 16 }));
+    deafBtn.addEventListener("click", () => {
+      deafened = !deafened;
+      if (deafened) muted = true;
+      render();
+    });
+
+    const setBtn = el("button", "dc-ctrl-btn");
+    setBtn.type = "button";
+    setBtn.title = "Настройки пользователя";
+    setBtn.setAttribute("aria-label", setBtn.title);
+    setBtn.appendChild(createIcon("settings", { size: 16 }));
+    setBtn.addEventListener("click", () => os.openApp("settings", { tab: "accounts" }));
+
+    ctrls.append(micBtn, deafBtn, setBtn);
+    userBar.append(info, ctrls);
+    sidebar.appendChild(userBar);
+
+    return sidebar;
   }
 
-  // Вложение-файл (свободная симуляция)
-  if (fileObj) {
-    const fileCard = document.createElement("div");
-    fileCard.className = "dc-attachment-card";
-    fileCard.innerHTML = `
-      <div class="dc-att-icon">${icon("file", 16)}</div>
-      <div class="dc-att-info">
-        <div class="dc-att-title">${escapeHtml(fileObj.name)}</div>
-        <div class="dc-att-url">${fileObj.sizeKb} КБ · Нажмите ПКМ для проверки</div>
-      </div>
-    `;
-    fileCard.addEventListener("contextmenu", (e) => {
-      e.preventDefault();
-      os.openContextMenu(e.clientX, e.clientY, {
-        kind: "file",
-        id: fileObj.id,
-        name: fileObj.name,
-        eventId: msg.eventId,
-      });
-    });
-    bodyCol.appendChild(fileCard);
-  }
+  function fillChannelList(scroll, current) {
+    scroll.replaceChildren();
 
-  // Панель действий только для обычных событий (в сюжетном режиме кнопок-подсказок нет)
-  if (msg.eventId && !msg.isStory && !msg.status) {
-    const actions = document.createElement("div");
-    actions.className = "dc-msg-actions";
-    actions.innerHTML = `
-      <button type="button" class="dc-act-btn is-primary" data-act="scan">${escapeHtml(ui.discord.actionScan)}</button>
-      <button type="button" class="dc-act-btn" data-act="open">${escapeHtml(ui.discord.actionOpen)}</button>
-      <button type="button" class="dc-act-btn is-safe" data-act="report">${escapeHtml(ui.discord.actionReport)}</button>
-      <button type="button" class="dc-act-btn" data-act="delete">${escapeHtml(ui.discord.actionDelete)}</button>
-    `;
-    actions.querySelector('[data-act="scan"]').addEventListener("click", () => {
-      if (linkObj) os.scanTarget("link", linkObj.id, msg.eventId);
-      else if (fileObj) os.scanTarget("file", fileObj.id, msg.eventId);
-    });
-    actions.querySelector('[data-act="open"]').addEventListener("click", () => {
-      os.resolveEventAction(msg.eventId, "opened");
-    });
-    actions.querySelector('[data-act="report"]').addEventListener("click", () => {
-      os.resolveEventAction(msg.eventId, "reported");
-    });
-    actions.querySelector('[data-act="delete"]').addEventListener("click", () => {
-      os.resolveEventAction(msg.eventId, "deleted");
-    });
-    bodyCol.appendChild(actions);
-  }
+    if (activeServer === "dm") {
+      scroll.appendChild(el("div", "dc-sidebar__heading", ui.dmsHeading));
+      const q = dmQuery.trim().toLowerCase();
+      const dms = channels.filter((c) => c.kind === "dm" && (!q || c.name.toLowerCase().includes(q)));
+      if (dms.length === 0) {
+        scroll.appendChild(el("div", "dc-sidebar__empty", "Ничего не найдено"));
+      }
+      for (const ch of dms) scroll.appendChild(buildChannelBtn(ch, current));
+      return;
+    }
 
-  // Сюжетные кнопки ответа
-  if (msg.isStory && Array.isArray(msg.storyChoices) && msg.storyChoices.length > 0) {
-    const storyActions = document.createElement("div");
-    storyActions.className = "dc-story-choices";
-    msg.storyChoices.forEach((ch) => {
-      const btn = document.createElement("button");
+    scroll.appendChild(el("div", "dc-sidebar__heading", ui.channelsHeading));
+    for (const ch of channels.filter((c) => c.kind !== "dm")) {
+      scroll.appendChild(buildChannelBtn(ch, current));
+    }
+
+    scroll.appendChild(el("div", "dc-sidebar__heading", ui.voiceHeading || "ГОЛОСОВЫЕ КАНАЛЫ"));
+    for (const vc of VOICE_CHANNELS) {
+      const connected = voiceChannelId === vc.id;
+      const btn = el("button", `dc-channel-btn${connected ? " is-voice-connected" : ""}`);
       btn.type = "button";
-      btn.className = "dc-story-choice-btn";
-      btn.textContent = ch.label;
+      const left = el("span", "dc-channel-btn__left");
+      const ic = el("span", "dc-channel-hash");
+      ic.appendChild(createIcon("volume2", { size: 15 }));
+      left.append(ic, el("span", "dc-channel-btn__name", vc.name));
+      btn.appendChild(left);
+      if (connected) btn.appendChild(el("span", "dc-voice-pill", "LIVE"));
       btn.addEventListener("click", () => {
-        if (typeof os.onStoryChoice === "function") {
-          os.onStoryChoice(ch.id);
-        }
+        voiceChannelId = connected ? null : vc.id;
+        render();
       });
-      storyActions.appendChild(btn);
-    });
-    bodyCol.appendChild(storyActions);
+      scroll.appendChild(btn);
+
+      if (connected) {
+        const member = el("div", "dc-voice-member");
+        const mAv = el("span", "dc-mini-avatar dc-avatar--xs", getPlayerName()[0].toUpperCase());
+        mAv.style.backgroundColor = PLAYER_COLOR;
+        member.append(mAv, el("span", "", getPlayerName()));
+        if (muted) {
+          const mutedIc = el("span", "dc-voice-muted");
+          mutedIc.appendChild(createIcon("micOff", { size: 12 }));
+          member.appendChild(mutedIc);
+        }
+        scroll.appendChild(member);
+      }
+    }
   }
 
-  return row;
-}
+  function buildChannelBtn(ch, current) {
+    const isActive = Boolean(current && current.id === ch.id);
+    const btn = el(
+      "button",
+      `dc-channel-btn${isActive ? " is-active" : ""}${ch.unread > 0 ? " has-unread" : ""}`
+    );
+    btn.type = "button";
 
-function escapeHtml(str) {
-  return String(str ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
+    const left = el("span", "dc-channel-btn__left");
+    if (ch.kind === "dm") {
+      const av = el("span", "dc-mini-avatar", ch.avatar);
+      av.style.backgroundColor = ch.avatarColor;
+      av.appendChild(el("span", "dc-online-dot"));
+      left.appendChild(av);
+    } else {
+      left.appendChild(el("span", "dc-channel-hash", "#"));
+    }
+    left.appendChild(el("span", "dc-channel-btn__name", ch.name));
+    btn.appendChild(left);
 
-function escapeAttr(str) {
-  return escapeHtml(str);
+    if (ch.unread > 0) btn.appendChild(el("span", "dc-unread-badge tabular-nums", String(ch.unread)));
+
+    btn.addEventListener("click", () => {
+      selectChannel(ch.id);
+      render();
+    });
+    return btn;
+  }
+
+  // 3. Основная область чата
+  function buildChat(current) {
+    const chat = el("section", "dc-chat");
+    if (!current) {
+      chat.appendChild(el("div", "dc-chat__empty", "Выберите канал или личное сообщение"));
+      return chat;
+    }
+
+    const isDm = current.kind === "dm";
+
+    const header = el("header", "dc-chat__header");
+    const headLeft = el("div", "dc-chat__head-left");
+    headLeft.append(
+      el("span", "dc-channel-hash", isDm ? "@" : "#"),
+      el("strong", "dc-chat__title", current.name)
+    );
+    if (current.topic) headLeft.appendChild(el("span", "dc-chat__topic", current.topic));
+    header.appendChild(headLeft);
+
+    const split = el("div", "dc-chat__split");
+    const feedWrap = el("div", "dc-feed-wrap");
+    const feed = el("div", "dc-feed");
+    feed.setAttribute("role", "log");
+    feed.setAttribute("aria-live", "polite");
+
+    // Приветственный баннер канала
+    const welcome = el("div", "dc-channel-welcome");
+    welcome.append(
+      el("div", "dc-channel-welcome__badge", isDm ? current.avatar : "#"),
+      el(
+        "h3",
+        "",
+        isDm ? `Это начало вашей переписки с ${current.name}` : `Добро пожаловать на канал #${current.name}!`
+      ),
+      el("p", "", current.topic || "Общайтесь и делитесь материалами.")
+    );
+    if (isDm) welcome.firstChild.style.backgroundColor = current.avatarColor;
+    feed.appendChild(welcome);
+
+    for (const msg of current.messages) {
+      feed.appendChild(buildMessage(msg));
+    }
+
+    // Поле ввода
+    const form = el("form", "dc-composer-form");
+    const box = el("div", "dc-composer-box");
+    const attach = el("button", "dc-composer__attach", "+");
+    attach.type = "button";
+    attach.title = "Прикрепить файл";
+    attach.setAttribute("aria-label", "Прикрепить файл");
+    attach.addEventListener("click", () => {
+      os.notify({
+        app: "Discord",
+        title: "Вложения отключены",
+        message: "Отправка локальных файлов отключена в целях безопасности тренажёра.",
+        winIcon: "discord",
+      });
+    });
+
+    const input = el("input", "dc-composer-input");
+    input.type = "text";
+    input.placeholder = ui.composerPlaceholder.replace("{channel}", isDm ? `@${current.name}` : `#${current.name}`);
+    input.setAttribute("aria-label", "Написать сообщение в Discord");
+
+    const send = el("button", "dc-composer-send");
+    send.type = "submit";
+    send.setAttribute("aria-label", "Отправить");
+    send.appendChild(createIcon("send", { size: 16 }));
+
+    box.append(attach, input, send);
+    form.appendChild(box);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = input.value.trim();
+      if (!val) return;
+      current.messages.push({
+        id: nextId("dc-me"),
+        out: true,
+        author: getPlayerName(),
+        time: os.getGameTime(),
+        text: val,
+      });
+      input.value = "";
+      render();
+      const fresh = rootEl?.querySelector(".dc-composer-input");
+      if (fresh) fresh.focus();
+    });
+
+    feedWrap.append(feed, form);
+    split.appendChild(feedWrap);
+
+    // 4. Колонка участников (только для каналов сервера)
+    if (!isDm) split.appendChild(buildMembers());
+
+    chat.append(header, split);
+    return chat;
+  }
+
+  function buildMembers() {
+    const members = el("aside", "dc-members");
+    members.setAttribute("aria-label", "Участники сервера");
+    members.appendChild(el("div", "dc-sidebar__heading", ui.membersHeading));
+
+    const list = [
+      { name: getPlayerName(), avatar: getPlayerName()[0].toUpperCase(), color: PLAYER_COLOR, act: "Это вы" },
+      { name: "Макс (друг)", avatar: "М", color: "#3B82F6", act: "Играет в CS2" },
+      { name: "Аня (одногруппница)", avatar: "А", color: "#EC4899", act: "Делает конспект" },
+      { name: "Илья (тиммейт)", avatar: "И", color: "#F59E0B", act: "В сети" },
+    ];
+
+    for (const m of list) {
+      const row = el("div", "dc-member");
+      const av = el("span", "dc-mini-avatar", m.avatar);
+      av.style.backgroundColor = m.color;
+      av.appendChild(el("span", "dc-online-dot"));
+      const info = el("div", "dc-member__info");
+      info.append(el("span", "dc-member__name", m.name), el("span", "dc-member__act", m.act));
+      row.append(av, info);
+      members.appendChild(row);
+    }
+    return members;
+  }
+
+  function buildMessage(msg) {
+    const row = el("article", `dc-msg${msg.isCompromisedSelf ? " dc-msg--alert" : ""}${msg.out ? " dc-msg--out" : ""}`);
+
+    const authorName = msg.out ? getPlayerName() : msg.author || "Неизвестный";
+    const av = el("div", "dc-msg__avatar", msg.out ? authorName[0].toUpperCase() : msg.avatar || authorName[0]);
+    av.style.backgroundColor = msg.out ? PLAYER_COLOR : msg.avatarColor || "#5865F2";
+
+    const body = el("div", "dc-msg__body");
+    const meta = el("div", "dc-msg__meta");
+    meta.append(el("strong", "dc-msg__author", authorName), el("span", "dc-msg__time tabular-nums", msg.time || ""));
+    body.appendChild(meta);
+
+    if (msg.deleted) {
+      body.appendChild(el("div", "dc-msg__deleted-text", ui.statusDeleted || "Сообщение удалено"));
+      row.append(av, body);
+      return row;
+    }
+
+    if (msg.text) body.appendChild(el("div", "dc-msg__text", msg.text));
+
+    // Сюжетная ссылка (открывается без подсказок)
+    if (msg.linkUrl) {
+      const linkBtn = el("button", "dc-attachment dc-attachment--link");
+      linkBtn.type = "button";
+      linkBtn.setAttribute("translate", "no");
+      linkBtn.append(createIcon("link", { size: 14 }), document.createTextNode(msg.linkUrl));
+      linkBtn.addEventListener("click", () => {
+        if (typeof msg.onLinkClick === "function") msg.onLinkClick();
+      });
+      body.appendChild(linkBtn);
+    }
+
+    if (msg.afterLinkText) body.appendChild(el("div", "dc-msg__text", msg.afterLinkText));
+
+    // Вложение-ссылка (свободный режим)
+    const linkObj = msg.linkId ? SIM_LINKS[msg.linkId] : null;
+    if (linkObj) {
+      const card = el("button", "dc-attachment dc-attachment--link");
+      card.type = "button";
+      card.setAttribute("translate", "no");
+      card.append(createIcon("link", { size: 14 }), document.createTextNode(linkObj.url));
+      card.addEventListener("click", () => openEventMsg(msg));
+      card.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        os.openContextMenu(e.clientX, e.clientY, {
+          kind: "link",
+          target: linkObj,
+          onOpen: () => openEventMsg(msg),
+          onScan: () => os.openApp("safecheck", { kind: "link", target: linkObj }),
+          onDelete: msg.eventId ? () => resolveEventMsg(msg, "deleted") : undefined,
+          onProperties: () => os.openApp("safecheck", { kind: "link", target: linkObj }),
+        });
+      });
+      body.appendChild(card);
+    }
+
+    // Вложение-файл
+    const fileObj = msg.fileId ? SIM_FILES[msg.fileId] : null;
+    if (fileObj) {
+      const card = el("button", "dc-attachment dc-attachment--file");
+      card.type = "button";
+      card.appendChild(createIcon("file", { size: 18 }));
+      const info = el("span", "dc-attachment__info");
+      const name = el("span", "dc-attachment__name", fileObj.name);
+      name.setAttribute("translate", "no");
+      info.append(
+        name,
+        el("span", "dc-attachment__meta", msg.isStory ? `${fileObj.sizeKb} КБ` : `${fileObj.sizeKb} КБ · ПКМ → SafeCheck`)
+      );
+      card.appendChild(info);
+      card.addEventListener("click", () => {
+        if (msg.isStory && typeof msg.onFileClick === "function") msg.onFileClick(fileObj);
+        else openEventMsg(msg);
+      });
+      card.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (msg.isStory) {
+          os.openPropertiesWindow(fileObj);
+          return;
+        }
+        os.openContextMenu(e.clientX, e.clientY, {
+          kind: "file",
+          target: fileObj,
+          onOpen: () => openEventMsg(msg),
+          onScan: () => os.openApp("safecheck", { kind: "file", target: fileObj }),
+          onDelete: msg.eventId ? () => resolveEventMsg(msg, "deleted") : undefined,
+          onProperties: () => os.openPropertiesWindow(fileObj),
+        });
+      });
+      body.appendChild(card);
+    }
+
+    // Сюжетные варианты ответа (без подсказок о баллах)
+    if (Array.isArray(msg.storyActions) && msg.storyActions.length > 0 && !msg.storyStatus) {
+      const acts = el("div", "dc-msg__actions dc-msg__actions--story");
+      for (const act of msg.storyActions) {
+        const btn = el("button", "dc-action-btn", act.label);
+        btn.type = "button";
+        btn.addEventListener("click", () => {
+          if (typeof act.onClick === "function") act.onClick();
+        });
+        acts.appendChild(btn);
+      }
+      body.appendChild(acts);
+    } else if (msg.storyStatus) {
+      const acts = el("div", "dc-msg__actions");
+      acts.appendChild(el("span", "dc-status-pill", msg.storyStatus));
+      body.appendChild(acts);
+    }
+
+    // Действия для событий свободного режима
+    if (msg.eventId && !msg.isCompromisedSelf) {
+      const acts = el("div", "dc-msg__actions");
+      if (!msg.status) {
+        const target = linkObj || fileObj;
+        if (target) {
+          const scan = el("button", "dc-action-btn dc-action-btn--accent");
+          scan.type = "button";
+          scan.append(createIcon("shieldCheck", { size: 13 }), document.createTextNode(ui.actionScan));
+          scan.addEventListener("click", () =>
+            os.openApp("safecheck", { kind: linkObj ? "link" : "file", target })
+          );
+          acts.appendChild(scan);
+        }
+        const openBtn = el("button", "dc-action-btn", ui.actionOpen);
+        openBtn.type = "button";
+        openBtn.addEventListener("click", () => openEventMsg(msg));
+        const rep = el("button", "dc-action-btn dc-action-btn--warn", ui.actionReport);
+        rep.type = "button";
+        rep.addEventListener("click", () => resolveEventMsg(msg, "reported"));
+        const del = el("button", "dc-action-btn", ui.actionDelete);
+        del.type = "button";
+        del.addEventListener("click", () => resolveEventMsg(msg, "deleted"));
+        acts.append(openBtn, rep, del);
+      } else {
+        acts.appendChild(
+          el(
+            "span",
+            "dc-status-pill",
+            msg.status === "reported" ? ui.statusReported : msg.status === "opened" ? ui.statusOpened : ui.statusDeleted
+          )
+        );
+      }
+      body.appendChild(acts);
+    }
+
+    row.append(av, body);
+    return row;
+  }
+
+  // =========================================================================
+  // Окно приложения
+  // =========================================================================
+
+  function open(payload = null) {
+    const wm = os.getWindowManager();
+    if (!wm) return null;
+
+    if (payload?.channelId && getChannel(payload.channelId)) {
+      selectChannel(payload.channelId);
+    } else {
+      // Без явного канала открываем первый непрочитанный (как настоящий Discord после уведомления)
+      const unread = channels.find((c) => c.unread > 0);
+      if (unread) selectChannel(unread.id);
+    }
+
+    const existing = wm.getWindow("app-discord");
+    if (existing && rootEl) {
+      wm.restoreWindow(existing.id);
+      render();
+      return existing;
+    }
+
+    rootEl = el("div", "dc-app");
+    const win = wm.openWindow({
+      id: "app-discord",
+      appId: "discord",
+      winIcon: "discord",
+      theme: "dark",
+      title: ui.windowTitle,
+      width: 980,
+      height: 600,
+      minWidth: 640,
+      minHeight: 420,
+      content: rootEl,
+      onClose: () => {
+        rootEl = null;
+      },
+    });
+    render();
+    return win;
+  }
+
+  os.registerApp("discord", (_api, payload) => open(payload));
+
+  return {
+    open,
+    handleEvent,
+    pushStoryMessage,
+    addStoryFollowUp,
+    resolveStoryChannel,
+    getUnreadCount,
+  };
 }
