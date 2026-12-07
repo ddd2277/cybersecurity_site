@@ -2,6 +2,7 @@
 import {
   getStudentProfile,
   saveStudentProfile,
+  clearStudentProfile,
   isProfileComplete,
   getLocalAttempts
 } from './resultsSync.js';
@@ -13,9 +14,10 @@ function el(tag, className, text) {
   return node;
 }
 
-export function renderProfilePage(container) {
+function renderView(container, flashText = '', flashTone = 'safe') {
   container.replaceChildren();
   const profile = getStudentProfile();
+  const profileReady = isProfileComplete(profile);
   const attempts = getLocalAttempts();
 
   const section = el('section', 'sc-page container');
@@ -24,15 +26,27 @@ export function renderProfilePage(container) {
   head.append(
     el('span', 'sc-badge sc-badge--sky', 'Личный профиль'),
     el('h1', 'sc-page__title', 'Карточка ученика'),
-    el('p', 'sc-page__lead', 'Заполни имя, фамилию и класс перед прохождением финального теста — твоя оценка автоматически попадёт в журнал учителя.')
+    el('p', 'sc-page__lead', 'Заполни имя, фамилию и класс перед тестом — профиль сохранится на этом компьютере, пока ты не нажмёшь «Выйти из профиля».')
   );
   section.append(head);
 
   const grid = el('div', 'sc-profile-grid');
 
-  // Левая карточка — форма данных
+  // Левая карточка — данные и выход
   const formCard = el('form', 'sc-card sc-profile-form');
-  formCard.append(el('h2', 'sc-card__title', 'Твои данные'));
+  formCard.append(el('h2', 'sc-card__title', profileReady ? 'Активный профиль' : 'Вход в профиль'));
+
+  if (profileReady) {
+    const activeInfo = el('div', 'sc-attempt-item');
+    activeInfo.style.marginBottom = '16px';
+    const infoLeft = el('div');
+    infoLeft.append(
+      el('div', 'sc-attempt-item__title', `${profile.lastName} ${profile.firstName}`),
+      el('div', 'sc-attempt-item__meta', `Класс: ${profile.schoolClass} • Сохранён на этом ПК`)
+    );
+    activeInfo.append(infoLeft, el('span', 'sc-pill sc-pill--safe', 'Активен'));
+    formCard.append(activeInfo);
+  }
 
   const makeField = (id, labelText, placeholder, value) => {
     const wrap = el('div', 'sc-field');
@@ -54,14 +68,24 @@ export function renderProfilePage(container) {
   const fClass = makeField('prof-class', 'Класс', 'Например: 7Б', profile.schoolClass);
 
   const actions = el('div', 'sc-form-actions');
-  const saveBtn = el('button', 'btn btn--primary', 'Сохранить профиль');
+  const saveBtn = el('button', 'btn btn--primary', profileReady ? 'Обновить данные' : 'Сохранить профиль');
   saveBtn.type = 'submit';
 
   const goTestLink = el('a', 'btn btn--secondary', 'Перейти к тесту');
   goTestLink.href = '#/test';
   actions.append(saveBtn, goTestLink);
 
-  const statusMsg = el('p', 'sc-form-msg', '');
+  if (profileReady) {
+    const logoutBtn = el('button', 'btn btn--secondary', 'Выйти из профиля');
+    logoutBtn.type = 'button';
+    logoutBtn.addEventListener('click', () => {
+      clearStudentProfile();
+      renderView(container, 'Вы вышли из профиля на этом компьютере.', 'danger');
+    });
+    actions.append(logoutBtn);
+  }
+
+  const statusMsg = el('p', flashText ? `sc-form-msg sc-form-msg--${flashTone}` : 'sc-form-msg', flashText);
   statusMsg.setAttribute('aria-live', 'polite');
 
   formCard.append(fLast.wrap, fFirst.wrap, fClass.wrap, actions, statusMsg);
@@ -73,16 +97,18 @@ export function renderProfilePage(container) {
       lastName: fLast.input.value,
       schoolClass: fClass.input.value
     });
-    fClass.input.value = saved.schoolClass;
-    statusMsg.className = 'sc-form-msg sc-form-msg--safe';
-    statusMsg.textContent = `Сохранено: ${saved.lastName} ${saved.firstName}, ${saved.schoolClass} класс. Теперь можно сдавать тест!`;
+    renderView(
+      container,
+      `Сохранено: ${saved.lastName} ${saved.firstName}, ${saved.schoolClass} класс. Теперь можно сдавать тест!`,
+      'safe'
+    );
   });
 
   // Правая карточка — история оценок ученика
   const historyCard = el('div', 'sc-card');
   historyCard.append(el('h2', 'sc-card__title', 'Мои результаты тестов'));
 
-  if (!isProfileComplete(profile)) {
+  if (!profileReady) {
     const warn = el('div', 'sc-callout sc-callout--warn', 'Профиль ещё не заполнен. Укажи фамилию, имя и класс слева, чтобы учитель увидел твою оценку.');
     historyCard.append(warn);
   }
@@ -96,7 +122,7 @@ export function renderProfilePage(container) {
       const left = el('div');
       left.append(
         el('div', 'sc-attempt-item__title', `Оценка: ${item.grade} (${item.status || 'Тест завершён'})`),
-        el('div', 'sc-attempt-item__meta tabular-nums', `${item.date} • Безопасность ${item.security}/100 • Внимательность ${item.attention}/100`)
+        el('div', 'sc-attempt-item__meta tabular-nums', `${item.date} • ${item.lastName} ${item.firstName} (${item.schoolClass}) • Б: ${item.security}/100 • В: ${item.attention}/100`)
       );
       const badgeCls = item.grade >= 5 ? 'sc-pill--safe' : item.grade >= 4 ? 'sc-pill--sky' : item.grade === 3 ? 'sc-pill--warn' : 'sc-pill--danger';
       row.append(left, el('span', `sc-pill tabular-nums ${badgeCls}`, String(item.grade)));
@@ -114,4 +140,8 @@ export function renderProfilePage(container) {
   grid.append(formCard, historyCard);
   section.append(grid);
   container.append(section);
+}
+
+export function renderProfilePage(container) {
+  renderView(container);
 }
