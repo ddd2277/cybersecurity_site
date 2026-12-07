@@ -2098,7 +2098,6 @@ export function mountSimulator(container) {
 
   actions.append(startBtn, fillProfileBtn, backBtn);
   card.append(hero, tiles, profileStatus, actions);
-```[cite: 22]
   wrap.appendChild(card);
   introSection.appendChild(wrap);
 
