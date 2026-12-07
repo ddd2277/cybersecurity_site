@@ -177,17 +177,20 @@ export function createBrowserApp({ os, events }) {
       );
       brandRow.appendChild(bTitle);
 
-      if (typeof sp.countdownSec === "number") {
-        let secs = sp.countdownSec;
-        const tPill = document.createElement("span");
-        tPill.className = "story-web__timer tabular-nums";
-        const tVal = document.createElement("span");
-        const fmt = (n) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+      if (typeof sp._remainingSec !== "number") {
+        sp._remainingSec = sp.countdownSec;
+      }
+      let secs = sp._remainingSec;
+      const tPill = document.createElement("span");
+      tPill.className = "story-web__timer tabular-nums";
+      const tVal = document.createElement("span");
+      const fmt = (n) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+      tVal.textContent = fmt(secs);
+      const iv = setInterval(() => {
+        secs = secs > 1 ? secs - 1 : sp.countdownSec;
+        sp._remainingSec = secs;
         tVal.textContent = fmt(secs);
-        const iv = setInterval(() => {
-          secs = secs > 1 ? secs - 1 : sp.countdownSec;
-          tVal.textContent = fmt(secs);
-        }, 1000);
+      }, 1000);
         activeTimers.add(iv);
         tPill.append(createIcon("clock", { size: 14 }), tVal);
         brandRow.appendChild(tPill);
