@@ -652,7 +652,6 @@ export function createBrowserApp({ os, events }) {
         rootEl = null;
       },
     });
-  }
 
   os.subscribeState(() => render());
   os.registerApp("browser", (_api, payload) => open(payload));
