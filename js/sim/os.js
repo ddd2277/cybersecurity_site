@@ -12,20 +12,11 @@
  * - движок событий (events.js), рейтингов и реагирования на инциденты (score.js).
  */
 
-import { SIM_FILES } from "../../data/files.js";
 import { getSimUI } from "../../data/sim-ui.js";
 import { STORY_UI } from "../../data/story-test.js";
 import { createIcon } from "../icons.js";
 import { load, save } from "../storage.js";
 import { getStudentProfile, isProfileComplete } from "../resultsSync.js";
-
-function getResolvedProfileName(fallback = "") {
-  const profile = getStudentProfile();
-  if (isProfileComplete(profile)) {
-    return `${profile.lastName} ${profile.firstName} (${profile.schoolClass})`;
-  }
-  return fallback;
-}
 import { createBrowserApp } from "./apps/browser.js";
 import { createDefenderApp } from "./apps/defender.js";
 import { createDiscordApp } from "./apps/discord.js";
@@ -42,8 +33,13 @@ import { createStoryDirector, renderStoryResultsView } from "./storyDirector.js"
 import { createWinIcon, getFileWinIconName } from "./winIcons.js";
 import { createWindowManager } from "./windowManager.js";
 
-const SESSION_DURATION_SEC = 9 * 60;
-const START_GAME_MINUTES = 14 * 60;
+function getResolvedProfileName(fallback = "") {
+  const profile = getStudentProfile();
+  if (isProfileComplete(profile)) {
+    return `${profile.lastName} ${profile.firstName} (${profile.schoolClass})`;
+  }
+  return fallback;
+}
 
 function createSoundEngine(initialEnabled) {
   let enabled = Boolean(initialEnabled);
@@ -94,20 +90,6 @@ function createSoundEngine(initialEnabled) {
       }
     },
   };
-}
-
-function formatGameClock(totalMinutes) {
-  const normalized = ((totalMinutes % 1440) + 1440) % 1440;
-  const hh = String(Math.floor(normalized / 60)).padStart(2, "0");
-  const mm = String(normalized % 60).padStart(2, "0");
-  return `${hh}:${mm}`;
-}
-
-function formatCountdown(seconds) {
-  const clamped = Math.max(0, Math.floor(seconds));
-  const mm = String(Math.floor(clamped / 60)).padStart(2, "0");
-  const ss = String(clamped % 60).padStart(2, "0");
-  return `${mm}:${ss}`;
 }
 
 /**
@@ -178,9 +160,7 @@ export function initSimulatorPage() {
 
   // --- Состояние текущей сессии ---
   let sessionActive = false;
-  let remainingSec = SESSION_DURATION_SEC;
   let elapsedSec = 0;
-  let tickTimer = null;
   let networkOnline = true;
   let showExtensions = false; // По умолчанию Windows скрывает расширения (ловушка .pdf.exe!)
   let wallpaperId = "bloom-dark";
@@ -320,7 +300,6 @@ export function initSimulatorPage() {
   const hudSecIcon = document.createElement("span");
   const hudSecVal = document.createElement("strong");
   const hudBalVal = document.createElement("strong");
-  const hudTimeVal = document.createElement("strong");
   const accountChips = {};
   for (const key of ["discord", "mail", "bank"]) {
     const chip = document.createElement("span");
@@ -333,11 +312,6 @@ export function initSimulatorPage() {
 
   const hudActions = document.createElement("div");
   hudActions.className = "sim-hud__actions";
-
-  const hudFinishBtn = document.createElement("button");
-  hudFinishBtn.type = "button";
-  hudFinishBtn.className = "sim-hud__finish";
-  hudFinishBtn.hidden = true;
 
   const hudExitBtn = document.createElement("button");
   hudExitBtn.type = "button";
@@ -482,7 +456,7 @@ export function initSimulatorPage() {
   clockWrap.className = "sim-tray__clock tabular-nums";
   const clockTimeEl = document.createElement("span");
   clockTimeEl.className = "sim-tray__time";
-  clockTimeEl.textContent = formatGameClock(START_GAME_MINUTES);
+  clockTimeEl.textContent = storyClockText;
   const clockDateEl = document.createElement("span");
   clockDateEl.className = "sim-tray__date";
   clockDateEl.textContent = new Intl.DateTimeFormat("ru-RU", {
@@ -1083,15 +1057,13 @@ export function initSimulatorPage() {
 
   function notify({ app = "Система", title, message, icon = "bell", winIcon = null, onClick } = {}) {
     notifIdSeq += 1;
-    const gameMin = START_GAME_MINUTES + Math.floor(elapsedSec / 10);
-    const timeStr = formatGameClock(gameMin);
 
     notifications.unshift({
       id: `notif-${notifIdSeq}`,
       app,
       title,
       message,
-      time: timeStr,
+      time: storyClockText,
       unread: notifCenterEl.hidden,
       onClick,
     });
@@ -1686,14 +1658,13 @@ export function initSimulatorPage() {
   // Жизненный цикл сессии (старт, завершение с итогами, выход)
   // =========================================================================
 
- function startSession() {
+  function startSession() {
     if (!isProfileComplete()) {
       window.location.hash = "#/profile";
       return;
     }
 
     sessionActive = true;
-    remainingSec = SESSION_DURATION_SEC;
     elapsedSec = 0;
     storyClockText = "18:12";
     notifications = [];
@@ -1774,8 +1745,6 @@ export function initSimulatorPage() {
 
   function stopShellOnly() {
     sessionActive = false;
-    clearInterval(tickTimer);
-    tickTimer = null;
     if (storyDirector) {
       storyDirector.destroy();
       storyDirector = null;
@@ -1924,7 +1893,6 @@ export function initSimulatorPage() {
   }
   document.addEventListener("keydown", handleDocumentKeydown);
 
-  hudFinishBtn.addEventListener("click", finishTestAndShowResults);
   hudExitBtn.addEventListener("click", exitSession);
   startPowerBtn.addEventListener("click", finishTestAndShowResults);
 
