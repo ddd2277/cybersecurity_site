@@ -6351,3 +6351,97 @@ html[data-theme="dark"] .sim-shell {
   cursor: pointer;
   flex-shrink: 0;
 }
+
+
+/* Discord: поле ввода, пустые состояния, исходящие сообщения */
+.dc-chat {
+  min-width: 0;
+}
+
+.dc-composer-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 10px 0 12px;
+  border-radius: 8px;
+  background-color: #383a40;
+}
+
+.dc-composer-box .dc-composer-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  outline: none;
+}
+
+.dc-composer-send {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #b5bac1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.dc-composer-send:hover {
+  background-color: #4e5058;
+  color: #ffffff;
+}
+
+.dc-msg__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dc-msg--out .dc-msg__author {
+  color: #a5b4fc;
+}
+
+.dc-msg__actions--story {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.dc-msg__actions--story .dc-action-btn {
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  min-height: 34px;
+  padding: 7px 12px;
+  line-height: 1.35;
+}
+
+.dc-server-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dc-sidebar__empty,
+.dc-chat__empty {
+  padding: 16px 10px;
+  font-size: 0.8rem;
+  color: #949ba4;
+}
+
+.dc-chat__empty {
+  margin: auto;
+}
+
+.dc-rail__item svg {
+  pointer-events: none;
+}
+
+.dc-voice-member .dc-mini-avatar {
+  width: 20px;
+  height: 20px;
+  font-size: 0.62rem;
+}
