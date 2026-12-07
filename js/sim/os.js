@@ -17,6 +17,15 @@ import { getSimUI } from "../../data/sim-ui.js";
 import { STORY_UI } from "../../data/story-test.js";
 import { createIcon } from "../icons.js";
 import { load, save } from "../storage.js";
+import { getStudentProfile, isProfileComplete } from "../resultsSync.js";
+
+function getResolvedProfileName(fallback = "") {
+  const profile = getStudentProfile();
+  if (isProfileComplete(profile)) {
+    return `${profile.lastName} ${profile.firstName} (${profile.schoolClass})`;
+  }
+  return fallback;
+}
 import { createBrowserApp } from "./apps/browser.js";
 import { createDefenderApp } from "./apps/defender.js";
 import { createDiscordApp } from "./apps/discord.js";
@@ -229,17 +238,52 @@ export function initSimulatorPage() {
   // --- Предпусковой экран правил ---
   function renderIntro() {
     const ui = STORY_UI.intro;
-    const nameInput = document.getElementById("sim-player-name");
-    if (nameInput instanceof HTMLInputElement) {
-      nameInput.value = load().playerName || "";
-    }
+    const profile = getStudentProfile();
+    const ready = isProfileComplete(profile);
+
+    const statusBox = document.getElementById("sim-profile-status");
     const startBtn = document.getElementById("sim-start-btn");
+    const fillProfileBtn = document.getElementById("sim-fill-profile-btn");
+
+    if (statusBox) {
+      statusBox.replaceChildren();
+      if (ready) {
+        statusBox.className = "sc-attempt-item";
+        const info = document.createElement("div");
+        const title = document.createElement("div");
+        title.className = "sc-attempt-item__title";
+        title.textContent = `Ученик: ${profile.lastName} ${profile.firstName}, ${profile.schoolClass} класс`;
+        const meta = document.createElement("div");
+        meta.className = "sc-attempt-item__meta";
+        meta.textContent = "Оценка за тест автоматически попадёт в журнал учителя.";
+        info.append(title, meta);
+
+        const changeLink = document.createElement("a");
+        changeLink.className = "sc-link-subtle";
+        changeLink.href = "#/profile";
+        changeLink.textContent = "Сменить профиль";
+
+        statusBox.append(info, changeLink);
+      } else {
+        statusBox.className = "sc-callout sc-callout--warn";
+        statusBox.textContent =
+          "Перед началом теста укажите фамилию, имя и класс в разделе «Профиль», чтобы учитель увидел вашу оценку.";
+      }
+    }
+
     if (startBtn) {
+      startBtn.hidden = !ready;
+      startBtn.style.display = ready ? "" : "none";
       startBtn.replaceChildren(
         createIcon("monitor", { size: 17 }),
         document.createTextNode("Включить ПК (Windows 11)")
       );
     }
+    if (fillProfileBtn) {
+      fillProfileBtn.hidden = ready;
+      fillProfileBtn.style.display = ready ? "none" : "";
+    }
+
     const lessonsBtn = document.getElementById("sim-back-lessons");
     if (lessonsBtn) lessonsBtn.textContent = ui.backToLessons;
   }
@@ -514,7 +558,7 @@ export function initSimulatorPage() {
   startUserAvatar.appendChild(createIcon("user", { size: 15 }));
   const startUserName = document.createElement("span");
   startUserName.className = "sim-start-user__name";
-  startUserName.textContent = initState.playerName.trim() || t.startMenu.defaultUser;
+  startUserName.textContent = getResolvedProfileName(t.startMenu.defaultUser);
   startUser.append(startUserAvatar, startUserName);
 
   const startPowerBtn = document.createElement("button");
@@ -1642,13 +1686,10 @@ export function initSimulatorPage() {
   // Жизненный цикл сессии (старт, завершение с итогами, выход)
   // =========================================================================
 
-  function startSession() {
-    const nameInput = document.getElementById("sim-player-name");
-    if (nameInput instanceof HTMLInputElement) {
-      const entered = nameInput.value.trim();
-      if (entered !== (load().playerName || "")) {
-        save({ playerName: entered });
-      }
+ function startSession() {
+    if (!isProfileComplete()) {
+      window.location.hash = "#/profile";
+      return;
     }
 
     sessionActive = true;
@@ -1687,7 +1728,7 @@ export function initSimulatorPage() {
     wm = createWindowManager(windowsLayer, t.window);
     wm.onChange(renderTaskbar);
 
-    startUserName.textContent = load().playerName.trim() || t.startMenu.defaultUser;
+    startUserName.textContent = getResolvedProfileName(t.startMenu.defaultUser);
     setWallpaper("bloom-dark");
     networkOnline = true;
     syncTrayIcons();
@@ -1760,7 +1801,7 @@ export function initSimulatorPage() {
         security: finalData.security,
         attention: finalData.attention,
         results: finalData.results,
-        playerName: load().playerName,
+        playerName: getResolvedProfileName(""),
         onRestart: () => startSession(),
       });
       window.scrollTo({ top: 0, behavior: "auto" });
@@ -1937,7 +1978,7 @@ export function initSimulatorPage() {
     quarantineAllThreats,
     getAccountProtection: () => accountProtection,
     secureAccount,
-    getPlayerName: () => load().playerName.trim() || t.startMenu.defaultUser,
+    getPlayerName: () => getResolvedProfileName(t.startMenu.defaultUser),
     getWindowManager: () => wm,
     getScoreEngine: () => scoreEngine,
     getEventEngine: () => eventEngine,
@@ -2028,19 +2069,9 @@ export function mountSimulator(container) {
     tiles.appendChild(li);
   }
 
-  const nameRow = document.createElement("div");
-  nameRow.className = "story-intro__name";
-  const nameLabel = document.createElement("label");
-  nameLabel.setAttribute("for", "sim-player-name");
-  nameLabel.className = "story-intro__name-label";
-  nameLabel.textContent = ui.nameLabel;
-  const nameInput = document.createElement("input");
-  nameInput.id = "sim-player-name";
-  nameInput.type = "text";
-  nameInput.maxLength = 48;
-  nameInput.className = "story-intro__name-input";
-  nameInput.placeholder = ui.namePlaceholder;
-  nameRow.append(nameLabel, nameInput);
+  const profileStatus = document.createElement("div");
+  profileStatus.id = "sim-profile-status";
+  profileStatus.style.margin = "16px 0";
 
   const actions = document.createElement("div");
   actions.className = "story-intro__actions";
@@ -2051,14 +2082,23 @@ export function mountSimulator(container) {
   startBtn.className = "btn btn--primary";
   startBtn.append(createIcon("monitor", { size: 17 }), document.createTextNode("Включить ПК (Windows 11)"));
 
+  const fillProfileBtn = document.createElement("a");
+  fillProfileBtn.id = "sim-fill-profile-btn";
+  fillProfileBtn.className = "btn btn--primary";
+  fillProfileBtn.href = "#/profile";
+  fillProfileBtn.textContent = "Заполнить профиль";
+  fillProfileBtn.hidden = true;
+  fillProfileBtn.style.display = "none";
+
   const backBtn = document.createElement("a");
   backBtn.id = "sim-back-lessons";
   backBtn.className = "btn btn--secondary";
   backBtn.href = "#/lessons";
   backBtn.textContent = ui.backToLessons;
 
-  actions.append(startBtn, backBtn);
-  card.append(hero, tiles, nameRow, actions);
+  actions.append(startBtn, fillProfileBtn, backBtn);
+  card.append(hero, tiles, profileStatus, actions);
+```[cite: 22]
   wrap.appendChild(card);
   introSection.appendChild(wrap);
 
