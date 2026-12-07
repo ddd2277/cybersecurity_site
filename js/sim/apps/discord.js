@@ -7,11 +7,24 @@
 import { SIM_FILES, SIM_LINKS } from "../../../data/files.js";
 import { getSimUI } from "../../../data/sim-ui.js";
 import { createIcon as icon } from "../../icons.js";
+export function createDiscordApp({ os, events }) {
+  os.registerApp("discord", (_api, payload) => openDiscord(os, payload || {}));
+  return {
+    open: (payload) => openDiscord(os, payload || {}),
+    handleEvent: () => {},
+    pushStoryMessage: () => {},
+    resolveStoryMessage: () => {},
+    getUnreadCount: () => 0,
+  };
+}
+
 export function openDiscord(os, params = {}) {
   const ui = getSimUI();
-  const existing = os.findWindowByApp("discord");
+  const wm = os.getWindowManager();
+  if (!wm) return null;
+  const existing = wm.getWindow("app-discord");
   if (existing) {
-    os.focusWindow(existing.id);
+    wm.restoreWindow(existing.id);
     if (params.channelId && existing._selectChannel) {
       existing._selectChannel(params.channelId);
     }
@@ -25,7 +38,8 @@ export function openDiscord(os, params = {}) {
   let deafened = false;
   let searchDmQuery = "";
 
-  const win = os.createWindow({
+  const win = wm.openWindow({
+    id: "app-discord", winIcon: "discord",
     appId: "discord",
     title: ui.discord.windowTitle,
     icon: "discord",
