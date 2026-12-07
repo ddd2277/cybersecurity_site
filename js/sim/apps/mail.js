@@ -345,7 +345,7 @@ export function createMailApp({ os, events }) {
         const info = document.createElement("span");
         info.className = "mail-att-card__info";
         const fn = document.createElement("strong");
-        fn.textContent = (fileObj);
+        fn.textContent = formatDisplayFileName(fileObj);
         const fs = document.createElement("span");
         fs.className = "tabular-nums";
         fs.textContent = `${fileObj.sizeKb} КБ · ПКМ → SafeCheck / Свойства`;
