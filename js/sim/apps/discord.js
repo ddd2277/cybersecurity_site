@@ -7,7 +7,6 @@
 import { getSimUI } from "../../data/sim-ui.js";
 import { SIM_FILES, SIM_LINKS } from "../../data/files.js";
 import { createIcon as icon } from "../../icons.js";
-
 export function openDiscord(os, params = {}) {
   const ui = getSimUI();
   const existing = os.findWindowByApp("discord");
