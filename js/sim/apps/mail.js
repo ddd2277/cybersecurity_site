@@ -10,8 +10,7 @@
 
 import { SIM_FILES, SIM_LINKS } from "../../../data/files.js";
 import { getSimUI } from "../../../data/sim-ui.js";
-import { createIcon } from "../../icons.js";
-import { createWinIcon, getFileWinIconName } from "../winIcons.js";
+import { createIcon as icon } from "../../icons.js";
 
 export function createMailApp({ os, events }) {
   const t = getSimUI().mail;
